@@ -63,6 +63,7 @@ Desktop.ini
 
 # Logs and local diagnostics
 *.log
+[Tt]est[Oo]utputs/
 
 # Keep Unity package and project settings tracked:
 #   Assets/
