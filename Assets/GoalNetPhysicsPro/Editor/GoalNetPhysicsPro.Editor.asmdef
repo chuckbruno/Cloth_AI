@@ -1,0 +1,20 @@
+{
+  "name": "GoalNetPhysicsPro.Editor",
+  "rootNamespace": "GoalNetPhysicsPro.Editor",
+  "references": [
+    "GoalNetPhysicsPro.Runtime",
+    "Unity.Burst",
+    "Unity.Mathematics"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
