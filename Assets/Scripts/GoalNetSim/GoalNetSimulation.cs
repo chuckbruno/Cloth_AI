@@ -16,6 +16,10 @@ namespace GoalNetSim
         public float ballRadius = 0.11f;
         public bool loadOverridesFromDisk = true;
 
+        [Header("Ball Aerodynamics (Magnus Curve)")]
+        public bool enableMagnusEffect = true;
+        public float magnusLiftCoeff = 0.00085f;
+
         [SerializeField, HideInInspector]
         private Mesh sourceMeshAsset;
 
@@ -50,6 +54,8 @@ namespace GoalNetSim
         private Vector3[] _preImpactPosSnapshot;
         private bool _hasShotContacted;
         private bool _ballEnteredGoal;
+        private float _currentShotImpactSpeed;
+        private float _shotMagnusScale = 1f;
         private Vector3 _prevBallPos;
         private bool _initialized;
 
@@ -140,6 +146,11 @@ namespace GoalNetSim
 
         public void EnsureInitialized()
         {
+            if (Application.isPlaying && Physics.simulationMode == SimulationMode.Script)
+            {
+                Physics.simulationMode = SimulationMode.FixedUpdate;
+            }
+
             if (_initialized && _pos.IsCreated) return;
 
             _meshFilter = GetComponent<MeshFilter>();
@@ -162,7 +173,8 @@ namespace GoalNetSim
                 if (sc != null) ballRadius = sc.radius * Mathf.Max(ballRigidbody.transform.lossyScale.x, ballRigidbody.transform.lossyScale.y, ballRigidbody.transform.lossyScale.z);
                 ballRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 ballRigidbody.drag = 0.18f;
-                ballRigidbody.angularDrag = 0.90f;
+                ballRigidbody.angularDrag = 0.22f;
+                ballRigidbody.maxAngularVelocity = 150f;
             }
 
             ReloadParams();
@@ -272,6 +284,7 @@ namespace GoalNetSim
                 ballAngVelIn = bAng,
                 ballRadius = ballRadius,
                 ballInvMass = bInvMass,
+                shotImpactSpeedRef = _currentShotImpactSpeed,
                 nVerts = _pos.Length,
                 nCons = _constraintsNative.Length,
                 nSimdBatches = _simdBatchesNative.Length,
@@ -323,6 +336,8 @@ namespace GoalNetSim
 
             _hasShotContacted = false;
             _ballEnteredGoal = false;
+            _currentShotImpactSpeed = 0f;
+            _shotMagnusScale = 1f;
             LastHadContact = false;
             LastMaxRestDisplacementM = 0f;
             LastBallPocketDepthM = 0f;
@@ -333,11 +348,13 @@ namespace GoalNetSim
             SyncMeshFromSim();
         }
 
-        public void NotifyBallTeleported(Vector3 worldPos)
+        public void NotifyBallTeleported(Vector3 worldPos, float magnusScale = 1f)
         {
             _prevBallPos = worldPos;
             _hasShotContacted = false;
             _ballEnteredGoal = false;
+            _currentShotImpactSpeed = 0f;
+            _shotMagnusScale = Mathf.Clamp(magnusScale, 0f, 4f);
             LastHadContact = false;
             LastBallPocketDepthM = 0f;
         }
@@ -347,6 +364,19 @@ namespace GoalNetSim
             EnsureInitialized();
             if (!_pos.IsCreated || dt <= 0f) return;
 
+            // Apply airborne Magnus curve force while ball is in free flight before net contact
+            if (enableMagnusEffect && !_hasShotContacted && ballRigidbody != null)
+            {
+                Vector3 airPos = ballRigidbody.position;
+                Vector3 airVel = ballRigidbody.velocity;
+                Vector3 airAng = ballRigidbody.angularVelocity;
+                if (airPos.y > ballRadius + 0.03f && airVel.sqrMagnitude > 4.0f && airAng.sqrMagnitude > 1.0f)
+                {
+                    Vector3 magnusForce = (magnusLiftCoeff * _shotMagnusScale) * Vector3.Cross(airAng, airVel);
+                    ballRigidbody.velocity = airVel + (magnusForce / Mathf.Max(0.1f, ballRigidbody.mass)) * dt;
+                }
+            }
+
             Vector3 bEnd = ballRigidbody != null ? ballRigidbody.position : new Vector3(0f, 1f, -10f);
             Vector3 bVel = ballRigidbody != null ? ballRigidbody.velocity : Vector3.zero;
             Vector3 bAng = ballRigidbody != null ? ballRigidbody.angularVelocity : Vector3.zero;
@@ -354,6 +384,8 @@ namespace GoalNetSim
 
             if (!_hasShotContacted)
             {
+                float curSpd = bVel.magnitude;
+                if (curSpd > _currentShotImpactSpeed) _currentShotImpactSpeed = curSpd;
                 for (int i = 0; i < _pos.Length; i++)
                 {
                     float3 p = _pos[i];
@@ -426,7 +458,9 @@ namespace GoalNetSim
             if (ballRigidbody != null)
             {
                 Vector3 bp = ballRigidbody.position;
-                if (bp.y <= ballRadius + 0.03f && Mathf.Abs(ballRigidbody.velocity.y) < 0.5f)
+                // Only apply post-impact goal-floor settling friction AFTER the ball has hit the net,
+                // so intentional low ground-skimming shots keep full speed across the turf into the net!
+                if (_hasShotContacted && bp.y <= ballRadius + 0.03f && Mathf.Abs(ballRigidbody.velocity.y) < 0.5f)
                 {
                     Vector3 rv = ballRigidbody.velocity;
                     float rollDamp = Mathf.Exp(-2.5f * dt);

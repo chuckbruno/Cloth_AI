@@ -52,6 +52,7 @@ namespace GoalNetSim
         public float3 ballAngVelIn;
         public float ballRadius;
         public float ballInvMass;
+        public float shotImpactSpeedRef;
 
         public int nVerts;
         public int nCons;
@@ -166,14 +167,14 @@ namespace GoalNetSim
                 netMin = math.min(netMin, p);
                 netMax = math.max(netMax, p);
             }
-            netMin -= new float3(0.45f);
-            netMax += new float3(0.45f);
+            netMin -= new float3(0.75f);
+            netMax += new float3(0.75f);
 
             int stepCandCount = 0;
             bool inNetBounds = math.all(stepSweepMax >= netMin) && math.all(stepSweepMin <= netMax);
             if (inNetBounds)
             {
-                float3 triPad = new float3(0.45f);
+                float3 triPad = new float3(0.75f);
                 for (int t = 0; t < nTris; t++)
                 {
                     TriangleIndices tri = triangles[t];
@@ -229,8 +230,8 @@ namespace GoalNetSim
                 int candCount = 0;
                 if (stepCandCount > 0)
                 {
-                    float3 sweepMin = math.min(bPos, bPosNext) - new float3(rEff + 0.12f);
-                    float3 sweepMax = math.max(bPos, bPosNext) + new float3(rEff + 0.12f);
+                    float3 sweepMin = math.min(bPos, bPosNext) - new float3(rEff + 0.24f);
+                    float3 sweepMax = math.max(bPos, bPosNext) + new float3(rEff + 0.24f);
                     for (int si = 0; si < stepCandCount; si++)
                     {
                         int t = stepCandidateTriangles[si];
@@ -255,6 +256,8 @@ namespace GoalNetSim
 
                 bool stepHadContact = false;
                 float3 contactNormalAccum = float3.zero;
+                float contactStretchSum = 0f;
+                int contactHitCount = 0;
 
                 // 5. Coupled Gauss-Seidel XPBD iterations (SIMD4 graph-colored)
                 for (int iter = 0; iter < iters; iter++)
@@ -270,7 +273,8 @@ namespace GoalNetSim
                             float3 pB = new float3(predX[tri.b], predY[tri.b], predZ[tri.b]);
                             float3 pC = new float3(predX[tri.c], predY[tri.c], predZ[tri.c]);
 
-                            TriContactInfo info = EvaluateSweptBallTriangle(bPos, bPosNext, rEff, pA, pB, pC);
+                            float3 triDisp = ((pA - pos[tri.a]) + (pB - pos[tri.b]) + (pC - pos[tri.c])) * 0.33333334f;
+                            TriContactInfo info = EvaluateSweptBallTriangle(bPos + triDisp, bPosNext, rEff, pA, pB, pC);
 
                             if (info.hit && info.pen > 1e-6f)
                             {
@@ -281,6 +285,8 @@ namespace GoalNetSim
                                 }
                                 stepHadContact = true;
                                 contactNormalAccum += info.n;
+                                contactStretchSum += math.length(pA - restPos[tri.a]);
+                                contactHitCount++;
 
                                 float wA = invMass[tri.a];
                                 float wB = invMass[tri.b];
@@ -310,9 +316,39 @@ namespace GoalNetSim
                     }
                 }
 
-                // 6. Post-collision constraint tension spread + non-penetration verification
+                // 6. Wide-area FC26 soft dome billow + post-collision constraint tension spread + strict ball containment
                 if (stepHadContact)
                 {
+                    float3 nAvgBillow = math.normalizesafe(contactNormalAccum, new float3(0f, 0f, -1f));
+                    float vnInward = -math.dot(bVel, nAvgBillow);
+                    if (vnInward > 0.6f && simParams.billowRadius > 0.08f && simParams.billowStrength > 0.001f)
+                    {
+                        float R = simParams.billowRadius;
+                        float rSqMax = R * R;
+                        float invR = 1.0f / R;
+                        float maxPush = math.min(0.052f, simParams.billowStrength * vnInward * dtSub);
+                        float3 pushDir = -nAvgBillow;
+                        float contactGuard = rEff * 1.15f;
+
+                        for (int i = 0; i < nVerts; i++)
+                        {
+                            if (invMass[i] <= 0f) continue;
+                            float3 vp = new float3(predX[i], predY[i], predZ[i]);
+                            float dSq = math.lengthsq(vp - bPosNext);
+                            if (dSq < rSqMax)
+                            {
+                                float d = math.sqrt(dSq);
+                                float c = 0.5f * (1.0f + math.cos(3.14159265f * d * invR));
+                                // Taper right at the ball surface so contacting triangles stay sealed against the ball
+                                float w = c * c * math.smoothstep(0.02f, contactGuard, d);
+                                float3 push = pushDir * (maxPush * w);
+                                predX[i] = vp.x + push.x;
+                                predY[i] = math.max(0.010f, vp.y + push.y);
+                                predZ[i] = vp.z + push.z;
+                            }
+                        }
+                    }
+
                     for (int pIter = 0; pIter < postIters; pIter++)
                     {
                         SolveConstraintsSimdPass(nSimdBatches, invDtSubSq, simParams, predX, predY, predZ, simdBatches, lambdas4);
@@ -324,7 +360,8 @@ namespace GoalNetSim
                             float3 pB = new float3(predX[tri.b], predY[tri.b], predZ[tri.b]);
                             float3 pC = new float3(predX[tri.c], predY[tri.c], predZ[tri.c]);
 
-                            TriContactInfo info = EvaluateSweptBallTriangle(bPos, bPosNext, rEff, pA, pB, pC);
+                            float3 triDisp = ((pA - pos[tri.a]) + (pB - pos[tri.b]) + (pC - pos[tri.c])) * 0.33333334f;
+                            TriContactInfo info = EvaluateSweptBallTriangle(bPos + triDisp, bPosNext, rEff, pA, pB, pC);
 
                             if (info.hit && info.pen > 1e-6f)
                             {
@@ -351,6 +388,27 @@ namespace GoalNetSim
 
                         EnforceBallEnvironmentBounds(ref bPosNext, ref bVel, ballRadius);
                     }
+
+                    // Strict zero-stiffness ball containment clamp: never modifies net vertices (keeps 100% soft net feel!),
+                    // purely prevents the ball center from ever crossing past any net triangle at 105-150+ km/h!
+                    for (int guardPass = 0; guardPass < 2; guardPass++)
+                    {
+                        for (int ci = 0; ci < candCount; ci++)
+                        {
+                            TriangleIndices tri = triangles[candidateTriangles[ci]];
+                            float3 pA = new float3(predX[tri.a], predY[tri.a], predZ[tri.a]);
+                            float3 pB = new float3(predX[tri.b], predY[tri.b], predZ[tri.b]);
+                            float3 pC = new float3(predX[tri.c], predY[tri.c], predZ[tri.c]);
+
+                            float3 triDisp = ((pA - pos[tri.a]) + (pB - pos[tri.b]) + (pC - pos[tri.c])) * 0.33333334f;
+                            TriContactInfo info = EvaluateSweptBallTriangle(bPos + triDisp, bPosNext, rEff, pA, pB, pC);
+                            if (info.hit && info.pen > 1e-5f)
+                            {
+                                bPosNext += info.pen * info.n;
+                            }
+                        }
+                        EnforceBallEnvironmentBounds(ref bPosNext, ref bVel, ballRadius);
+                    }
                 }
 
                 EnforceNetEnvironmentBounds(nVerts, predX, predY, predZ, invMass);
@@ -373,40 +431,80 @@ namespace GoalNetSim
 
                 if (stepHadContact)
                 {
+                    float impactRef = math.max(ctx->shotImpactSpeedRef, math.length(ballVelIn));
+                    // Controlled outward rebound speed ceiling:
+                    //   StreetLoose (0.10) -> ~1.90 m/s | FC26Plush (0.15) -> ~2.26 m/s | MatchTight (0.52) -> ~4.80 m/s
+                    float maxOutSpd = math.clamp(impactRef * (0.04f + 0.25f * simParams.ballRestitution), 0.7f, 4.8f);
+
                     float3 xpbdBallVel = (bPosNext - bPos) * invDtSub;
-                    float maxAllowedSpd = math.length(bVel) + 0.25f;
+                    float safeCap = math.max(math.length(bVel) + 4.5f, math.min(16.0f, impactRef * (0.18f + 0.45f * simParams.ballRestitution) + 2.0f));
                     float postSpdSq = math.lengthsq(xpbdBallVel);
-                    if (postSpdSq > maxAllowedSpd * maxAllowedSpd)
+                    if (postSpdSq > safeCap * safeCap)
                     {
-                        xpbdBallVel *= maxAllowedSpd * math.rsqrt(postSpdSq);
+                        xpbdBallVel *= safeCap * math.rsqrt(postSpdSq);
                     }
                     float3 nAvg = math.normalizesafe(contactNormalAccum, new float3(0f, 0f, -1f));
 
                     float vnPost = math.dot(xpbdBallVel, nAvg);
-                    if (vnPost > 0f)
-                    {
-                        float dampOut = math.clamp(0.45f - simParams.ballRestitution * 2.0f, 0f, 0.40f);
-                        xpbdBallVel -= nAvg * (vnPost * dampOut);
-                    }
+                    float3 vtBefore = xpbdBallVel - vnPost * nAvg;
 
-                    float3 vt = xpbdBallVel - math.dot(xpbdBallVel, nAvg) * nAvg;
+                    // Two-way spin <-> net tangential coupling (oblique net contact spins up the ball; high spin bites sideways)
                     float3 spinSurf = math.cross(bAngVel, -ballRadius * nAvg);
-                    float3 relTan = vt + spinSurf;
-                    float frictionKill = math.clamp(simParams.ballFriction * 0.25f, 0f, 0.85f);
-                    if (math.lengthsq(xpbdBallVel) < 16f)
+                    float3 relTan = vtBefore + spinSurf;
+                    float frictionGrip = math.clamp(simParams.ballFriction * 0.40f, 0.04f, 0.85f);
+                    if (postSpdSq < 9f)
                     {
-                        frictionKill *= 0.12f;
+                        frictionGrip *= 0.30f;
                     }
-                    vt -= relTan * (frictionKill * 0.5f);
-                    bAngVel *= (1.0f - frictionKill * 0.65f);
+                    float3 deltaVt = -relTan * (frictionGrip * 0.52f);
+                    float3 vtAfter = vtBefore + deltaVt;
 
-                    bVel = vt + math.dot(xpbdBallVel, nAvg) * nAvg;
-
-                    bVel.x *= pocketDampFactor;
-                    bVel.z *= pocketDampFactor;
-                    if (bVel.y > 0f)
+                    float3 deltaAng = math.cross(-nAvg, deltaVt) * (1.65f / math.max(0.05f, ballRadius));
+                    bAngVel = (bAngVel + deltaAng) * (1.0f - frictionGrip * 0.16f);
+                    float angSq = math.lengthsq(bAngVel);
+                    if (angSq > 145f * 145f)
                     {
-                        bVel.y *= pocketDampFactor;
+                        bAngVel *= 145f * math.rsqrt(angSq);
+                    }
+
+                    // Absorb inward entry speed (vnPost < 0), and cap outward dome catapult at maxOutSpd so FC26Plush never bounces too far!
+                    if (vnPost < 0f)
+                    {
+                        vnPost *= pocketDampFactor;
+                    }
+                    else if (vnPost > maxOutSpd)
+                    {
+                        vnPost = maxOutSpd;
+                    }
+
+                    float tanDamp = math.lerp(pocketDampFactor, 0.992f, math.saturate(simParams.ballRestitution * 1.6f));
+                    vtAfter.x *= tanDamp;
+                    vtAfter.z *= tanDamp;
+                    if (vtAfter.y > 0f)
+                    {
+                        // Allow fast ground-rolling balls to climb smoothly up the sloped back net until approaching roof height
+                        vtAfter.y *= (bPosNext.y > 2.12f) ? pocketDampFactor : 0.992f;
+                    }
+
+                    bVel = vtAfter + vnPost * nAvg;
+
+                    // Hookean elastic net springback impulse bounded strictly by maxOutSpd
+                    if (simParams.ballRestitution > 0.05f && contactHitCount > 0)
+                    {
+                        float localStretch = contactStretchSum / contactHitCount;
+                        if (localStretch > 0.03f)
+                        {
+                            float3 nRebound = math.normalizesafe(
+                                new float3(nAvg.x, math.clamp(nAvg.y * 0.30f, -0.25f, 0.12f), nAvg.z),
+                                new float3(0f, 0f, -1f));
+                            float curOut = math.dot(bVel, nRebound);
+                            if (curOut < maxOutSpd)
+                            {
+                                float springAccel = simParams.ballRestitution * (48.0f * math.clamp(localStretch, 0f, 0.85f) + 6.0f);
+                                float dvSpring = math.min(maxOutSpd - curOut, springAccel * dtSub);
+                                bVel += nRebound * dvSpring;
+                            }
+                        }
                     }
                 }
 
@@ -691,23 +789,31 @@ namespace GoalNetSim
                 return res;
             }
 
-            float3 mid = 0.5f * (segA + segB);
-            ClosestPointOnTriangle(mid, t0, t1, t2, out float3 qMid, out float uM, out float vM, out float wM);
-            float3 diffMid = mid - qMid;
-            float distMidSq = math.lengthsq(diffMid);
-            if (distMidSq < rEffSq)
+            // Multi-sample swept sphere check along [segA, segB] (t = 0.25, 0.50, 0.75) so fast shots never slip past deforming edges
+            for (int s = 1; s <= 3; s++)
             {
-                float distMid = math.sqrt(distMidSq);
-                float3 sideRef = segA - qMid;
-                float3 fallbackN = math.dot(triN, sideRef) >= 0f ? triN : -triN;
-                float3 n = distMid > 1e-6f ? (diffMid / distMid) : fallbackN;
-                res.hit = true;
-                res.pen = rEff - distMid;
-                res.n = n;
-                res.u = uM;
-                res.v = vM;
-                res.w = wM;
-                res.q = qMid;
+                float frac = s * 0.25f;
+                float3 pt = math.lerp(segA, segB, frac);
+                ClosestPointOnTriangle(pt, t0, t1, t2, out float3 qSub, out float uS, out float vS, out float wS);
+                float3 diffSub = pt - qSub;
+                float distSubSq = math.lengthsq(diffSub);
+                if (distSubSq < rEffSq)
+                {
+                    float distSub = math.sqrt(distSubSq);
+                    float3 sideRef = segA - qSub;
+                    float3 fallbackN = math.dot(triN, sideRef) >= 0f ? triN : -triN;
+                    float3 n = distSub > 1e-6f ? (diffSub / distSub) : fallbackN;
+                    if (math.dot(n, sideRef) < -1e-4f) n = fallbackN;
+                    float pushAfter = math.max(0f, -math.dot(segB - pt, n));
+                    res.hit = true;
+                    res.pen = (rEff - distSub) + pushAfter;
+                    res.n = n;
+                    res.u = uS;
+                    res.v = vS;
+                    res.w = wS;
+                    res.q = qSub;
+                    return res;
+                }
             }
 
             return res;
@@ -929,6 +1035,8 @@ namespace GoalNetSim
                     if (lenUV > 1.22f * avgOuter)
                     {
                         AddConstraintUnique(conList, addedPairs, u, v, restWorldPositions, restLengthScale, ConstraintKind.Shear);
+                        // Also add the opposing diagonal of the quad for isotropic wide-area diagonal linkage
+                        AddConstraintUnique(conList, addedPairs, o0, o1, restWorldPositions, restLengthScale, ConstraintKind.Shear);
                     }
                     else
                     {

@@ -15,12 +15,12 @@ namespace GoalNetSim.Editor
     public static class GoalNetAutoHarness
     {
         private const string ScenePath = "Assets/Scenes/ClothSim.unity";
-        private const string OutputDir = @"D:\UnityProj\Cloth_AI\TestOutputs";
-        private const string HeartbeatPath = OutputDir + @"\harness_heartbeat.json";
-        private const string RefreshRequestPath = OutputDir + @"\refresh_request.txt";
-        private const string RunRequestPath = OutputDir + @"\run_request.json";
-        private const string RunCompletePath = OutputDir + @"\run_complete.json";
-        private const string TelemetryPath = OutputDir + @"\telemetry.json";
+        private static string OutputDir => Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "TestOutputs"));
+        private static string HeartbeatPath => Path.Combine(OutputDir, "harness_heartbeat.json");
+        private static string RefreshRequestPath => Path.Combine(OutputDir, "refresh_request.txt");
+        private static string RunRequestPath => Path.Combine(OutputDir, "run_request.json");
+        private static string RunCompletePath => Path.Combine(OutputDir, "run_complete.json");
+        private static string TelemetryPath => Path.Combine(OutputDir, "telemetry.json");
 
         private static bool _isRunning;
         private static double _lastPollTime;
@@ -85,7 +85,108 @@ namespace GoalNetSim.Editor
             EditorApplication.update += OnEditorUpdate;
             CompilationPipeline.assemblyCompilationFinished -= OnAssemblyCompiled;
             CompilationPipeline.assemblyCompilationFinished += OnAssemblyCompiled;
+            EditorApplication.delayCall += EnsureSceneUpgradesWiredInEditMode;
             WriteHeartbeat("loaded");
+        }
+
+        private static void EnsureSceneUpgradesWiredInEditMode()
+        {
+            if (_isRunning || EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                return;
+            }
+
+            try
+            {
+                if (Physics.simulationMode == SimulationMode.Script)
+                {
+                    Physics.simulationMode = SimulationMode.FixedUpdate;
+                    AssetDatabase.SaveAssets();
+                }
+
+                Scene activeScene = EditorSceneManager.GetActiveScene();
+                if (!activeScene.isLoaded || activeScene.path != ScenePath) return;
+
+                bool modified = false;
+                GameObject ballGo = GameObject.Find("SoccerBall");
+                GameObject netGo = GameObject.Find("SM_GoalNet");
+
+                SoccerBallVisualController ballVis = null;
+                SoccerBallTrailController ballTrail = null;
+                if (ballGo != null)
+                {
+                    ballVis = ballGo.GetComponent<SoccerBallVisualController>();
+                    if (ballVis == null)
+                    {
+                        ballVis = ballGo.AddComponent<SoccerBallVisualController>();
+                        ballVis.useStripedSpinMaterial = true;
+                        modified = true;
+                    }
+                    ballVis.ApplyMaterial();
+
+                    ballTrail = ballGo.GetComponent<SoccerBallTrailController>();
+                    if (ballTrail == null)
+                    {
+                        ballTrail = ballGo.AddComponent<SoccerBallTrailController>();
+                        ballTrail.showTrajectory = true;
+                        modified = true;
+                    }
+                    ballTrail.EnsureMaterialsReady();
+
+                    var rb = ballGo.GetComponent<Rigidbody>();
+                    if (rb != null && rb.maxAngularVelocity < 80f)
+                    {
+                        rb.maxAngularVelocity = 90f;
+                        modified = true;
+                    }
+
+                    // If ball was left inside the goal from an earlier test, place it neatly on the kick spot
+                    if (ballGo.transform.position.z > 0.5f)
+                    {
+                        ballGo.transform.SetPositionAndRotation(new Vector3(0f, 0.11f, -6.5f), Quaternion.identity);
+                        modified = true;
+                    }
+                }
+
+                if (Camera.main != null && Camera.main.GetComponent<RuntimeCameraController>() == null)
+                {
+                    var camCtrl = Camera.main.gameObject.AddComponent<RuntimeCameraController>();
+                    if (Camera.main.nearClipPlane > 0.04f) Camera.main.nearClipPlane = 0.04f;
+                    camCtrl.SyncAnglesFromTransform();
+                    modified = true;
+                }
+
+                var shotCtrl = Object.FindObjectOfType<SoccerShotController>();
+                if (shotCtrl != null)
+                {
+                    if (ballVis != null && shotCtrl.ballVisual != ballVis)
+                    {
+                        shotCtrl.ballVisual = ballVis;
+                        modified = true;
+                    }
+                    if (ballTrail != null && shotCtrl.ballTrail != ballTrail)
+                    {
+                        shotCtrl.ballTrail = ballTrail;
+                        modified = true;
+                    }
+                }
+
+                if (modified)
+                {
+                    if (netGo != null)
+                    {
+                        var netSim = netGo.GetComponent<GoalNetSimulation>();
+                        if (netSim != null) netSim.RestoreEditModeCleanState();
+                    }
+                    EditorSceneManager.MarkSceneDirty(activeScene);
+                    EditorSceneManager.SaveScene(activeScene);
+                    Debug.Log("[GoalNetAutoHarness] Auto-wired Striped Spin Ball + RuntimeCameraController onto ClothSim.unity.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[GoalNetAutoHarness] EnsureSceneUpgradesWiredInEditMode skipped: " + ex.Message);
+            }
         }
 
         private static void OnAssemblyCompiled(string assemblyPath, CompilerMessage[] messages)
@@ -123,7 +224,72 @@ namespace GoalNetSim.Editor
             if (File.Exists(RefreshRequestPath))
             {
                 try { File.Delete(RefreshRequestPath); } catch { }
+                _lastPollTime = now + 2.5;
                 AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+                return;
+            }
+
+            string vRollReqPath = Path.Combine(OutputDir, "v_roll_request.json");
+            if (File.Exists(vRollReqPath))
+            {
+                string rawVRoll = string.Empty;
+                try
+                {
+                    rawVRoll = File.ReadAllText(vRollReqPath);
+                    File.Delete(vRollReqPath);
+                }
+                catch { }
+
+                _isRunning = true;
+                WriteHeartbeat("recording_v_roll");
+                try
+                {
+                    GoalNetVideoRecorder.ExecuteSingleVRollClip(rawVRoll);
+                    WriteHeartbeat("v_roll_completed");
+                }
+                catch (Exception ex)
+                {
+                    WriteHeartbeat("video_error");
+                    Debug.LogError("[GoalNetAutoHarness] V-roll recording failed: " + ex);
+                }
+                finally
+                {
+                    _isRunning = false;
+                }
+                return;
+            }
+
+            string videoReqPath = Path.Combine(OutputDir, "video_request.json");
+            if (File.Exists(videoReqPath))
+            {
+                string rawVideoReq = string.Empty;
+                try
+                {
+                    rawVideoReq = File.ReadAllText(videoReqPath);
+                    File.Delete(videoReqPath);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError("[GoalNetAutoHarness] Failed reading video_request.json: " + ex.Message);
+                    return;
+                }
+
+                _isRunning = true;
+                WriteHeartbeat("recording_videos");
+                try
+                {
+                    GoalNetVideoRecorder.ExecuteVideoSuite(rawVideoReq);
+                    WriteHeartbeat("videos_completed");
+                }
+                catch (Exception ex)
+                {
+                    WriteHeartbeat("video_error");
+                    Debug.LogError("[GoalNetAutoHarness] Video recording failed: " + ex);
+                }
+                finally
+                {
+                    _isRunning = false;
+                }
                 return;
             }
 
@@ -192,6 +358,12 @@ namespace GoalNetSim.Editor
             GoalNetSimulation netSim = null;
             try
             {
+                if (Physics.simulationMode == SimulationMode.Script)
+                {
+                    Physics.simulationMode = SimulationMode.FixedUpdate;
+                    AssetDatabase.SaveAssets();
+                }
+
                 Scene activeScene = EditorSceneManager.GetActiveScene();
                 if (activeScene.path != ScenePath)
                 {
@@ -216,8 +388,18 @@ namespace GoalNetSim.Editor
                 netSim = netSimLocal;
                 var ballRb = ballGo.GetComponent<Rigidbody>();
                 ballRb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                ballRb.maxAngularVelocity = 90f;
                 netSim.ballRigidbody = ballRb;
                 netSim.loadOverridesFromDisk = true;
+
+                var ballVisual = ballGo.GetComponent<SoccerBallVisualController>() ?? ballGo.AddComponent<SoccerBallVisualController>();
+                ballVisual.useStripedSpinMaterial = true;
+                ballVisual.ApplyMaterial();
+
+                if (Camera.main != null && Camera.main.GetComponent<RuntimeCameraController>() == null)
+                {
+                    Camera.main.gameObject.AddComponent<RuntimeCameraController>();
+                }
 
                 var shotCtrl = Object.FindObjectOfType<SoccerShotController>();
                 if (shotCtrl == null)
@@ -227,6 +409,7 @@ namespace GoalNetSim.Editor
                 }
                 shotCtrl.netSim = netSim;
                 shotCtrl.netVisual = netVisual;
+                shotCtrl.ballVisual = ballVisual;
                 shotCtrl.ballRb = ballRb;
                 shotCtrl.viewCamera = Camera.main;
 
@@ -239,11 +422,14 @@ namespace GoalNetSim.Editor
                 var presetsToRun = new List<GoalNetStylePreset>();
                 if (string.Equals(req.preset, "MatchTight", StringComparison.OrdinalIgnoreCase))
                     presetsToRun.Add(GoalNetStylePreset.MatchTight);
+                else if (string.Equals(req.preset, "FC26Plush", StringComparison.OrdinalIgnoreCase))
+                    presetsToRun.Add(GoalNetStylePreset.FC26Plush);
                 else if (string.Equals(req.preset, "StreetLoose", StringComparison.OrdinalIgnoreCase))
                     presetsToRun.Add(GoalNetStylePreset.StreetLoose);
                 else
                 {
                     presetsToRun.Add(GoalNetStylePreset.MatchTight);
+                    presetsToRun.Add(GoalNetStylePreset.FC26Plush);
                     presetsToRun.Add(GoalNetStylePreset.StreetLoose);
                 }
 
@@ -263,14 +449,22 @@ namespace GoalNetSim.Editor
                     }
                 }
 
-                // Restore neat ready state & clean source mesh reference before saving scene
+                // Restore FixedUpdate simulation mode & neat ready state before saving scene
+                Physics.simulationMode = SimulationMode.FixedUpdate;
+                netSim.SetPreset(GoalNetStylePreset.FC26Plush, true);
                 netSim.RestoreEditModeCleanState();
+                ballGo.transform.SetPositionAndRotation(new Vector3(0f, 0.11f, -6.5f), Quaternion.identity);
                 ballRb.position = new Vector3(0f, 0.11f, -6.5f);
                 ballRb.rotation = Quaternion.identity;
                 ballRb.velocity = Vector3.zero;
                 ballRb.angularVelocity = Vector3.zero;
                 Physics.SyncTransforms();
                 PositionMainCameraNice();
+                if (Camera.main != null)
+                {
+                    var camCtrl = Camera.main.GetComponent<RuntimeCameraController>();
+                    if (camCtrl != null) camCtrl.SyncAnglesFromTransform();
+                }
 
                 if (req.saveScene)
                 {
@@ -294,7 +488,7 @@ namespace GoalNetSim.Editor
             }
             finally
             {
-                Physics.simulationMode = prevSimMode;
+                Physics.simulationMode = prevSimMode == SimulationMode.Script ? SimulationMode.FixedUpdate : prevSimMode;
                 if (netSim != null)
                 {
                     netSim.RestoreEditModeCleanState();
@@ -312,35 +506,42 @@ namespace GoalNetSim.Editor
                     name = "SlowChip_40kmh",
                     startPos = new Vector3(0f, 0.45f, -5.5f),
                     startVel = new Vector3(0f, 5.10f, 9.86f),
-                    startAngVel = new Vector3(-12f, 0f, 0f)
+                    startAngVel = new Vector3(-28f, 10f, 0f)
                 },
                 new ShotSpec
                 {
                     name = "MidDrive_90kmh",
                     startPos = new Vector3(0.35f, 0.35f, -7.0f),
                     startVel = new Vector3(-1.80f, 4.90f, 24.45f),
-                    startAngVel = new Vector3(0f, 15f, 0f)
+                    startAngVel = new Vector3(22f, 34f, 0f)
+                },
+                new ShotSpec
+                {
+                    name = "ClickShot_105kmh",
+                    startPos = new Vector3(0f, 0.25f, -7.5f),
+                    startVel = new Vector3(3.15f, 5.42f, 28.62f),
+                    startAngVel = new Vector3(33.1f, -18.0f, 4.5f)
                 },
                 new ShotSpec
                 {
                     name = "PowerBlast_150kmh",
                     startPos = new Vector3(0f, 1.15f, -5.0f),
                     startVel = new Vector3(0.60f, 1.70f, 41.63f),
-                    startAngVel = new Vector3(8f, 0f, 0f)
+                    startAngVel = new Vector3(36f, -18f, 8f)
                 },
                 new ShotSpec
                 {
                     name = "TopCorner_125kmh",
                     startPos = new Vector3(-1.20f, 0.35f, -7.5f),
                     startVel = new Vector3(13.80f, 7.35f, 30.95f),
-                    startAngVel = new Vector3(-6f, -14f, 0f)
+                    startAngVel = new Vector3(20f, -40f, 8f)
                 },
                 new ShotSpec
                 {
                     name = "PostIn_110kmh",
                     startPos = new Vector3(-1.80f, 1.10f, -6.50f),
                     startVel = new Vector3(-8.06f, 1.53f, 29.43f),
-                    startAngVel = new Vector3(0f, -8f, 0f)
+                    startAngVel = new Vector3(18f, -8f, 0f)
                 }
             };
         }

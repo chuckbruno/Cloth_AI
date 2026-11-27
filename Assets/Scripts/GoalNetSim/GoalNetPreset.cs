@@ -8,7 +8,8 @@ namespace GoalNetSim
     public enum GoalNetStylePreset
     {
         MatchTight = 0,
-        StreetLoose = 1
+        FC26Plush = 1,
+        StreetLoose = 2
     }
 
     [Serializable]
@@ -28,11 +29,13 @@ namespace GoalNetSim
         public float compressionCompliance;
         public float airDampingPerSec;
 
-        [Header("Ball Coupling & Energy Absorption")]
+        [Header("Ball Coupling, Rebound & Wide-Area Billow")]
         public float ballRestitution;
         public float ballFriction;
         public float pocketVelocityDamping;
         public float cordCollisionThickness;
+        public float billowRadius;
+        public float billowStrength;
     }
 
     public static class GoalNetPreset
@@ -56,6 +59,8 @@ namespace GoalNetSim
             public float ballFriction;
             public float pocketVelocityDamping;
             public float cordCollisionThickness;
+            public float billowRadius;
+            public float billowStrength;
 
             public void CopyFrom(GoalNetSolverParams p)
             {
@@ -73,6 +78,8 @@ namespace GoalNetSim
                 ballFriction = p.ballFriction;
                 pocketVelocityDamping = p.pocketVelocityDamping;
                 cordCollisionThickness = p.cordCollisionThickness;
+                billowRadius = p.billowRadius;
+                billowStrength = p.billowStrength;
             }
 
             public GoalNetSolverParams ToStruct()
@@ -92,51 +99,83 @@ namespace GoalNetSim
                     ballRestitution = ballRestitution,
                     ballFriction = ballFriction,
                     pocketVelocityDamping = pocketVelocityDamping,
-                    cordCollisionThickness = cordCollisionThickness
+                    cordCollisionThickness = cordCollisionThickness,
+                    billowRadius = billowRadius,
+                    billowStrength = billowStrength
                 };
             }
         }
 
         public static GoalNetSolverParams GetDefault(GoalNetStylePreset preset)
         {
-            if (preset == GoalNetStylePreset.StreetLoose)
+            if (preset == GoalNetStylePreset.FC26Plush)
             {
+                // EA FC26 style: exact same soft, big rounded dome bulge & wide whole-net linkage,
+                // with controlled gentle rebound slightly livelier than StreetLoose
                 return new GoalNetSolverParams
                 {
                     substeps = 3,
-                    constraintIterations = 1,
+                    constraintIterations = 2,
                     postCollisionIterations = 1,
-                    nodeMassKg = 0.012f,
-                    restLengthScale = 1.022f,
-                    stretchCompliance = 2.0e-5f,
-                    shearCompliance = 2.0e-4f,
-                    bendCompliance = 2.0e-3f,
-                    compressionCompliance = 2.5e-2f,
-                    airDampingPerSec = 2.6f,
-                    ballRestitution = 0.03f,
-                    ballFriction = 0.30f,
-                    pocketVelocityDamping = 20.0f,
-                    cordCollisionThickness = 0.020f
+                    nodeMassKg = 0.0042f,
+                    restLengthScale = 1.046f,
+                    stretchCompliance = 4.5e-6f,
+                    shearCompliance = 1.8e-5f,
+                    bendCompliance = 2.5e-4f,
+                    compressionCompliance = 3.0e-2f,
+                    airDampingPerSec = 0.95f,
+                    ballRestitution = 0.15f,
+                    ballFriction = 0.35f,
+                    pocketVelocityDamping = 13.0f,
+                    cordCollisionThickness = 0.020f,
+                    billowRadius = 1.55f,
+                    billowStrength = 0.52f
                 };
             }
 
-            // MatchTight (World Cup / Premier League crisp taut box net)
+            if (preset == GoalNetStylePreset.StreetLoose)
+            {
+                // Heavy loose street net: deep sag & high energy absorption
+                return new GoalNetSolverParams
+                {
+                    substeps = 3,
+                    constraintIterations = 2,
+                    postCollisionIterations = 1,
+                    nodeMassKg = 0.0095f,
+                    restLengthScale = 1.030f,
+                    stretchCompliance = 1.8e-5f,
+                    shearCompliance = 1.2e-4f,
+                    bendCompliance = 1.5e-3f,
+                    compressionCompliance = 2.8e-2f,
+                    airDampingPerSec = 2.1f,
+                    ballRestitution = 0.10f,
+                    ballFriction = 0.32f,
+                    pocketVelocityDamping = 16.0f,
+                    cordCollisionThickness = 0.020f,
+                    billowRadius = 0.95f,
+                    billowStrength = 0.22f
+                };
+            }
+
+            // MatchTight: Premier League / World Cup crisp taut box net — visibly springs/bounces ball forward off the net!
             return new GoalNetSolverParams
             {
                 substeps = 3,
-                constraintIterations = 1,
+                constraintIterations = 2,
                 postCollisionIterations = 1,
-                nodeMassKg = 0.012f,
-                restLengthScale = 0.990f,
-                stretchCompliance = 1.0e-6f,
-                shearCompliance = 3.0e-5f,
-                bendCompliance = 5.0e-4f,
-                compressionCompliance = 1.5e-2f,
-                airDampingPerSec = 2.2f,
-                ballRestitution = 0.18f,
-                ballFriction = 0.45f,
-                pocketVelocityDamping = 7.5f,
-                cordCollisionThickness = 0.018f
+                nodeMassKg = 0.0090f,
+                restLengthScale = 0.988f,
+                stretchCompliance = 6.0e-7f,
+                shearCompliance = 1.5e-5f,
+                bendCompliance = 2.2e-4f,
+                compressionCompliance = 1.2e-2f,
+                airDampingPerSec = 1.85f,
+                ballRestitution = 0.52f,
+                ballFriction = 0.42f,
+                pocketVelocityDamping = 4.2f,
+                cordCollisionThickness = 0.018f,
+                billowRadius = 0.65f,
+                billowStrength = 0.10f
             };
         }
 
@@ -156,12 +195,11 @@ namespace GoalNetSim
                     return result;
                 }
 
-                string sectionKey = preset == GoalNetStylePreset.StreetLoose ? "StreetLoose" : "MatchTight";
+                string sectionKey = preset.ToString();
                 string targetJson = TryExtractSectionObject(raw, sectionKey);
                 if (string.IsNullOrEmpty(targetJson))
                 {
-                    // If file has no preset-named blocks, allow flat override if neither key exists
-                    if (!raw.Contains("\"MatchTight\"") && !raw.Contains("\"StreetLoose\""))
+                    if (!raw.Contains("\"MatchTight\"") && !raw.Contains("\"FC26Plush\"") && !raw.Contains("\"StreetLoose\""))
                     {
                         targetJson = raw;
                     }
@@ -180,6 +218,8 @@ namespace GoalNetSim
                 result.postCollisionIterations = Mathf.Clamp(result.postCollisionIterations, 0, 12);
                 result.nodeMassKg = Mathf.Max(0.001f, result.nodeMassKg);
                 result.cordCollisionThickness = Mathf.Clamp(result.cordCollisionThickness, 0.002f, 0.06f);
+                result.billowRadius = Mathf.Clamp(result.billowRadius, 0f, 3.5f);
+                result.billowStrength = Mathf.Clamp(result.billowStrength, 0f, 2.0f);
             }
             catch (Exception ex)
             {
