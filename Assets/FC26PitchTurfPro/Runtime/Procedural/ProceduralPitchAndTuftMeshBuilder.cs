@@ -7,16 +7,17 @@ namespace FC26PitchTurfPro
     /// <summary>
     /// Generates:
     /// 1) Regulation FIFA 11v11 subdivided planar pitch mesh with world-aligned tangents.
-    /// 2) Authentic mowed stadium ryegrass tuft mesh (reel-mower clipped tips, curved profile,
-    ///    clean [0..1] per-blade UVs compatible with custom blade textures).
+    /// 2) Scattered Micro-Sod Turf Patch mesh (8-14 curved mowed ryegrass blades distributed
+    ///    uniformly across a [-0.55..+0.55] normalized cell via UV1 so every GPU instance
+    ///    carpets its entire grid cell without clumping gaps!).
     /// </summary>
     public static class ProceduralPitchAndTuftMeshBuilder
     {
         public static Mesh BuildStadiumPitchMesh(
             float totalWidth,
             float totalLength,
-            int subdivisionsX = 48,
-            int subdivisionsZ = 68)
+            int subdivisionsX = 52,
+            int subdivisionsZ = 76)
         {
             subdivisionsX = Mathf.Clamp(subdivisionsX, 4, 200);
             subdivisionsZ = Mathf.Clamp(subdivisionsZ, 4, 250);
@@ -89,66 +90,78 @@ namespace FC26PitchTurfPro
         }
 
         /// <summary>
-        /// Builds a normalized height=1.0 multi-blade mowed stadium grass tuft.
-        /// Because stadium ryegrass is cut by precision reel mowers (~28mm-36mm), blades taper
-        /// to a clipped ~42% width flat top rather than a wild needle point!
+        /// Builds a normalized height=1.0 Micro-Sod Patch containing multiple mowed stadium grass blades.
+        /// - positionOS.xyz : single-blade local geometry centered at (0,0,0), height [0..1]
+        /// - uv0 (TEXCOORD0): [0..1] x [0..1] per-blade texture UV (compatible with custom grass blade textures)
+        /// - uv1 (TEXCOORD1): xy = normalized cell scatter offset in [-0.54, +0.54] (scaled by _RingCellSpacing in VS!),
+        ///                    z  = per-blade random hash [0..1], w = per-blade height scale [0.78..1.12]
         /// </summary>
-        public static Mesh BuildGrassTuftMesh(int bladesPerTuft = 3, int segmentsPerBlade = 3, float aspectWidthToHeight = 0.16f)
+        public static Mesh BuildGrassTuftMesh(int bladesPerPatch = 10, int segmentsPerBlade = 2, float aspectWidthToHeight = 0.21f)
         {
-            bladesPerTuft = Mathf.Clamp(bladesPerTuft, 1, 6);
-            segmentsPerBlade = Mathf.Clamp(segmentsPerBlade, 2, 5);
+            bladesPerPatch = Mathf.Clamp(bladesPerPatch, 3, 18);
+            segmentsPerBlade = Mathf.Clamp(segmentsPerBlade, 2, 4);
 
-            var vertices = new List<Vector3>(bladesPerTuft * (segmentsPerBlade + 1) * 2);
-            var normals = new List<Vector3>(bladesPerTuft * (segmentsPerBlade + 1) * 2);
-            var uvs = new List<Vector2>(bladesPerTuft * (segmentsPerBlade + 1) * 2);
-            var colors = new List<Color>(bladesPerTuft * (segmentsPerBlade + 1) * 2);
-            var triangles = new List<int>(bladesPerTuft * segmentsPerBlade * 6);
+            int vertsPerBlade = (segmentsPerBlade + 1) * 2;
+            var vertices = new List<Vector3>(bladesPerPatch * vertsPerBlade);
+            var normals = new List<Vector3>(bladesPerPatch * vertsPerBlade);
+            var uvs0 = new List<Vector2>(bladesPerPatch * vertsPerBlade);
+            var uvs1 = new List<Vector4>(bladesPerPatch * vertsPerBlade);
+            var colors = new List<Color>(bladesPerPatch * vertsPerBlade);
+            var triangles = new List<int>(bladesPerPatch * segmentsPerBlade * 6);
 
-            float goldenAngle = 2.39996323f; // Natural botanical phyllotaxis fan
-            for (int b = 0; b < bladesPerTuft; b++)
+            // Low-discrepancy R2 quasi-random sequence distributes blades evenly across the entire square cell
+            // with slight overlap (+/- 0.54) so neighboring cells knit together with ZERO bare seams!
+            const float g = 1.3247179572f;
+            const float a1 = 1.0f / g;
+            const float a2 = 1.0f / (g * g);
+
+            for (int b = 0; b < bladesPerPatch; b++)
             {
-                float bladeId01 = bladesPerTuft > 1 ? (float)b / (bladesPerTuft - 1) : 0.5f;
-                float yaw = b * goldenAngle + 0.35f;
+                float u = ((0.5f + a1 * (b + 1)) % 1.0f) - 0.5f;
+                float v = ((0.5f + a2 * (b + 1)) % 1.0f) - 0.5f;
+                Vector2 cellScatter = new Vector2(u * 1.08f, v * 1.08f);
+
+                float bladeHash = ((b * 0.6180339887f) + 0.17f) % 1.0f;
+                float yaw = bladeHash * Mathf.PI * 2.0f + b * 2.39996323f;
                 float cosY = Mathf.Cos(yaw);
                 float sinY = Mathf.Sin(yaw);
 
                 Vector3 rightDir = new Vector3(cosY, 0f, -sinY);
                 Vector3 forwardDir = new Vector3(sinY, 0f, cosY);
 
-                // Slight clump root offset so blades emerge as a realistic turf crown
-                float rootOffsetDist = bladesPerTuft > 1 ? 0.14f : 0f;
-                Vector3 rootOffset = forwardDir * rootOffsetDist;
-
-                float bladeHeightScale = Mathf.Lerp(0.86f, 1.0f, ((b * 37) % 10) / 9f);
-                float outwardArch = Mathf.Lerp(0.16f, 0.32f, bladeId01);
-                float halfBaseWidth = aspectWidthToHeight * 0.5f;
+                float bladeHeightVar = Mathf.Lerp(0.80f, 1.12f, ((b * 29 + 7) % 13) / 12f);
+                float outwardArch = Mathf.Lerp(0.18f, 0.38f, bladeHash);
+                float halfBaseWidth = aspectWidthToHeight * 0.5f * Mathf.Lerp(0.88f, 1.15f, bladeHash);
 
                 int baseVert = vertices.Count;
                 for (int s = 0; s <= segmentsPerBlade; s++)
                 {
                     float t = (float)s / segmentsPerBlade;
-                    // Reel-mower clipped ryegrass taper: 1.0 at root -> 0.42 clipped tip
-                    float widthFactor = Mathf.Lerp(1.0f, 0.42f, t * t * 0.65f + t * 0.35f);
-                    float y = t * bladeHeightScale;
+                    // Reel-mower clipped stadium ryegrass profile: wide lush base -> ~48% flat-cut tip
+                    float widthFactor = Mathf.Lerp(1.0f, 0.48f, t * t * 0.6f + t * 0.4f);
+                    float y = t;
                     float archForward = outwardArch * (t * t);
 
-                    Vector3 spinePos = rootOffset + forwardDir * archForward + new Vector3(0f, y, 0f);
+                    Vector3 spinePos = forwardDir * archForward + new Vector3(0f, y, 0f);
                     Vector3 vLeft = spinePos - rightDir * (halfBaseWidth * widthFactor);
                     Vector3 vRight = spinePos + rightDir * (halfBaseWidth * widthFactor);
 
-                    // Subtle V-fold normal across blade width so light catches both edges naturally
-                    Vector3 faceUpNormal = (Vector3.up * 0.72f - forwardDir * (outwardArch * 1.3f * t)).normalized;
-                    Vector3 nLeft = (faceUpNormal - rightDir * 0.28f).normalized;
-                    Vector3 nRight = (faceUpNormal + rightDir * 0.28f).normalized;
+                    Vector3 faceUpNormal = (Vector3.up * 0.70f - forwardDir * (outwardArch * 1.25f * t)).normalized;
+                    Vector3 nLeft = (faceUpNormal - rightDir * 0.30f).normalized;
+                    Vector3 nRight = (faceUpNormal + rightDir * 0.30f).normalized;
 
                     vertices.Add(vLeft);
                     vertices.Add(vRight);
                     normals.Add(nLeft);
                     normals.Add(nRight);
-                    uvs.Add(new Vector2(0f, t));
-                    uvs.Add(new Vector2(1f, t));
+                    uvs0.Add(new Vector2(0f, t));
+                    uvs0.Add(new Vector2(1f, t));
 
-                    Color c = new Color(bladeId01, t, 0f, 1f);
+                    Vector4 scatterData = new Vector4(cellScatter.x, cellScatter.y, bladeHash, bladeHeightVar);
+                    uvs1.Add(scatterData);
+                    uvs1.Add(scatterData);
+
+                    Color c = new Color(bladeHash, t, 0f, 1f);
                     colors.Add(c);
                     colors.Add(c);
                 }
@@ -172,14 +185,15 @@ namespace FC26PitchTurfPro
 
             var mesh = new Mesh
             {
-                name = $"Mesh_FC26_GrassTuft_{bladesPerTuft}Blades"
+                name = $"Mesh_FC26_MicroSodPatch_{bladesPerPatch}Blades"
             };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
-            mesh.SetUVs(0, uvs);
+            mesh.SetUVs(0, uvs0);
+            mesh.SetUVs(1, uvs1);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateBounds();
+            mesh.bounds = new Bounds(new Vector3(0f, 0.5f, 0f), new Vector3(1.2f, 1.0f, 1.2f));
             return mesh;
         }
     }

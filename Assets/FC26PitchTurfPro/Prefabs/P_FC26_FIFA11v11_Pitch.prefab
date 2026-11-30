@@ -55,19 +55,29 @@ MonoBehaviour:
   customPatternMask: {fileID: 0}
   customGroundTiling: 1.25
   qualityPreset: 2
+  grassDensityMultiplier: 1.15
   enable3DGrassBlades: 1
   enableGpuFrustumCulling: 1
   castGrassBladeShadows: 0
-  proceduralBladesPerTuft: 3
+  bladesPerMicroPatch: 11
   customRingSettings:
-    nearGridSide: 264
-    nearCellSpacing: 0.092
-    nearOuterRadius: 12.1
-    enableMidRing: 1
-    midGridSide: 264
-    midCellSpacing: 0.235
-    midInnerRadius: 9.6
-    midOuterRadius: 30.8
+    ring0GridSide: 272
+    ring0CellSpacing: 0.052
+    ring0OuterRadius: 7
+    ring0WidthBoost: 1.04
+    enableRing1: 1
+    ring1GridSide: 324
+    ring1CellSpacing: 0.114
+    ring1InnerRadius: 5.3
+    ring1OuterRadius: 18.4
+    ring1WidthBoost: 1.75
+    enableRing2: 1
+    ring2GridSide: 336
+    ring2CellSpacing: 0.248
+    ring2InnerRadius: 14.7
+    ring2OuterRadius: 41.5
+    ring2WidthBoost: 2.85
+    recommendedBladesPerPatch: 10
   pitchLength: 105
   pitchWidth: 68
   apronMargin: 7
@@ -82,13 +92,13 @@ MonoBehaviour:
   anisotropicSheen: 0.44
   lushLightGreen: {r: 0.165, g: 0.408, b: 0.122, a: 1}
   lushDarkGreen: {r: 0.116, g: 0.326, b: 0.092, a: 1}
-  rootSoilColor: {r: 0.058, g: 0.092, b: 0.04, a: 1}
+  rootSoilColor: {r: 0.052, g: 0.088, b: 0.036, a: 1}
   chlorophyllTipTint: {r: 0.32, g: 0.54, b: 0.165, a: 1}
-  bladeHeight: 0.036
-  bladeWidthMultiplier: 1.05
-  mowingPhysicalLean: 0.32
-  naturalBladeCurve: 0.24
-  rootAmbientOcclusion: 0.64
+  bladeHeight: 0.039
+  bladeWidthMultiplier: 1.25
+  mowingPhysicalLean: 0.36
+  naturalBladeCurve: 0.28
+  rootAmbientOcclusion: 0.68
   subsurfaceScattering: 0.68
   specularSmoothness: 0.36
   matchWearIntensity: 0.25

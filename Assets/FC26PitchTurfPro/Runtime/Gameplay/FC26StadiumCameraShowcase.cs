@@ -161,7 +161,9 @@ namespace FC26PitchTurfPro
             };
             GUI.backgroundColor = new Color(0.05f, 0.09f, 0.07f, 0.82f);
 
-            string modeInfo = pitchController.customGrassBladeMesh != null ? "Custom Mesh" : $"Procedural {pitchController.proceduralBladesPerTuft}-Blade Tuft";
+            string modeInfo = pitchController.customGrassBladeMesh != null
+                ? "Custom Mesh"
+                : $"{pitchController.bladesPerMicroPatch}-Blade Micro-Sod (~{pitchController.HeroBladesPerSquareMeter:F0} blades/m²)";
             string info =
                 $"<b>FC26 Pitch Turf Pro</b>  |  <b>{fps:F0} FPS</b> ({ms:F1} ms)\n" +
                 $"Pitch: FIFA {pitchController.pitchLength:F0}m x {pitchController.pitchWidth:F0}m  |  Stripe: {pitchController.mowingPattern}\n" +

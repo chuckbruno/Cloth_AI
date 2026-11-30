@@ -54,26 +54,27 @@ namespace FC26PitchTurfPro.EditorTools
             EditorGUILayout.LabelField("FC26 Pitch Turf Pro — Hybrid Stadium Grass Engine", titleStyle);
 
             var rings = ctrl.ActiveRingSettings;
-            int drawCalls = !ctrl.enable3DGrassBlades ? 0 : (rings.enableMidRing ? 2 : 1);
+            int drawCalls = !ctrl.enable3DGrassBlades ? 0 : (1 + (rings.enableRing1 ? 1 : 0) + (rings.enableRing2 ? 1 : 0));
             Mesh activeMesh = ctrl.ActiveGrassMesh;
-            int trisPerInstance = activeMesh != null ? (int)(activeMesh.GetIndexCount(0) / 3) : 18;
+            int trisPerInstance = activeMesh != null ? (int)(activeMesh.GetIndexCount(0) / 3) : 44;
             int totalSubmitted = ctrl.TotalSubmittedInstances;
-            // After ring circle clip + shader frustum cone cull (~28% visible on screen)
-            int estVisibleInstances = ctrl.enableGpuFrustumCulling ? Mathf.RoundToInt(totalSubmitted * 0.26f) : Mathf.RoundToInt(totalSubmitted * 0.68f);
+            int estVisibleInstances = ctrl.enableGpuFrustumCulling ? Mathf.RoundToInt(totalSubmitted * 0.22f) : Mathf.RoundToInt(totalSubmitted * 0.58f);
+            int estVisibleBlades = estVisibleInstances * (ctrl.customGrassBladeMesh != null ? 1 : ctrl.bladesPerMicroPatch);
             int estVisibleTris = estVisibleInstances * trisPerInstance;
 
             string meshSlotStatus = ctrl.customGrassBladeMesh != null
                 ? $"Custom Mesh ({ctrl.customGrassBladeMesh.name})"
-                : $"Built-in Procedural {ctrl.proceduralBladesPerTuft}-Blade Mowed Tuft";
+                : $"Procedural {ctrl.bladesPerMicroPatch}-Blade Micro-Sod Patch";
 
             string texSlotStatus = ctrl.customGrassBladeAlbedoAlpha != null
                 ? $"Custom Blade Texture ({ctrl.customGrassBladeAlbedoAlpha.name})"
-                : "Procedural Anisotropic Chlorophyll";
+                : "Procedural Anisotropic Chlorophyll + Rib Shade";
 
             EditorGUILayout.LabelField("Blade Mesh Source:", meshSlotStatus, EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("Close-Up Carpet Density:", $"~{ctrl.HeroBladesPerSquareMeter:N0} 3D blades / m²", EditorStyles.miniLabel);
             EditorGUILayout.LabelField("Blade Shading Source:", texSlotStatus, EditorStyles.miniLabel);
-            EditorGUILayout.LabelField("GPU Grass Draw Calls:", $"{drawCalls} Procedural Instanced Calls (0 CPU GC)", EditorStyles.miniLabel);
-            EditorGUILayout.LabelField("Est. Active Grass Triangles:", $"~{estVisibleTris / 1000f:F1}k tris ({estVisibleInstances:N0} visible tufts)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("GPU Grass Draw Calls:", $"{drawCalls} Procedural Instanced Calls (3-Ring LOD, 0 CPU GC)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("Est. On-Screen Grass:", $"~{estVisibleBlades:N0} blades (~{estVisibleTris / 1000f:F0}k tris)", EditorStyles.miniLabel);
 
             EditorGUILayout.EndVertical();
         }

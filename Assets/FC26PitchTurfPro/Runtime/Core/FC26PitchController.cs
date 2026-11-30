@@ -8,8 +8,8 @@ namespace FC26PitchTurfPro
     /// <summary>
     /// Master controller for an EA Sports FC 26 style FIFA 11v11 Soccer Pitch & Hybrid 3D Grass System.
     /// - Builds and manages the standard 105m x 68m FIFA pitch ground + physics collider + chalk lines.
-    /// - Renders GPU-instanced, world-grid-snapped, frustum-culled 3D grass blades around active cameras
-    ///   using zero per-frame CPU allocations (1-2 DrawCalls total).
+    /// - Renders 3-Ring GPU-instanced, world-grid-snapped, frustum-culled Micro-Sod 3D grass patches
+    ///   around active cameras with Coverage-Preserving Width Boost (zero bare gaps, zero CPU GC, 2-3 DrawCalls).
     /// - Provides ready-to-use Inspector slots for custom grass meshes and custom PBR grass textures.
     /// </summary>
     [ExecuteAlways]
@@ -21,10 +21,10 @@ namespace FC26PitchTurfPro
         public const string GrassBladeShaderName = "FC26PitchTurfPro/FC26GrassBlades";
 
         // =====================================================================
-        // 1. Custom Asset Slots (预留草模型与贴图槽位 — 留空自动使用高精度程序化草)
+        // 1. Custom Asset Slots (预留草模型与贴图槽位 — 留空自动使用高精度散点草皮块)
         // =====================================================================
         [Header("1. Custom Grass Model & Texture Slots (Optional)")]
-        [Tooltip("留空自动使用内置FC26修剪草簇模型；也可拖入你自己的草叶/草簇 Mesh (.fbx)。")]
+        [Tooltip("留空自动使用内置FC26散点式多叶草皮块模型；也可拖入你自己的草叶/草簇 Mesh (.fbx)。")]
         public Mesh customGrassBladeMesh;
 
         [Tooltip("草叶颜色与透明通道贴图 (RGB=颜色, A=Alpha裁剪)。留空则使用程序化叶脉着色。")]
@@ -37,7 +37,7 @@ namespace FC26PitchTurfPro
         [Tooltip("可选：自定义草叶法线贴图。")]
         public Texture2D customGrassBladeNormal;
 
-        [Tooltip("可选：球场基底草皮颜色贴图 (Tileable)。留空则使用程序化草皮纤维细节。")]
+        [Tooltip("可选：球场基底草皮颜色贴图 (Tileable)。留空则使用程序化视差草根细节。")]
         public Texture2D customGroundAlbedo;
 
         [Tooltip("可选：球场基底草皮法线贴图 (Tileable)。")]
@@ -53,26 +53,30 @@ namespace FC26PitchTurfPro
         public float customGroundTiling = 1.25f;
 
         // =====================================================================
-        // 2. Performance & LOD Quality Preset (性能与草地密度档位)
+        // 2. Performance & 3-Ring LOD Density (性能档位与浓密度倍率)
         // =====================================================================
-        [Header("2. Performance & Grass Density Tier")]
-        [Tooltip("兼顾帧率与画质的预设档位：High_FC26Match 为推荐比赛默认档，Ultra 适合特写回放。")]
+        [Header("2. Performance & Grass Carpet Density")]
+        [Tooltip("兼顾帧率与浓密度的三环预设：High_FC26Match 约3700叶/m²，Ultra 约6500叶/m²。")]
         public FC26GrassQualityPreset qualityPreset = FC26GrassQualityPreset.High_FC26Match;
+
+        [Range(0.5f, 2.2f)]
+        [Tooltip("草地整体浓密度倍率（保持可视距离不变，直接加密每平米草叶数量，默认 1.15 倍已非常浓密）。")]
+        public float grassDensityMultiplier = 1.15f;
 
         [Tooltip("是否启用 3D 立体草叶渲染。")]
         public bool enable3DGrassBlades = true;
 
-        [Tooltip("GPU 顶点着色器视锥裁剪（强烈建议开启，可剔除镜头后方 >60% 草叶，大幅提升帧率）。")]
+        [Tooltip("GPU 顶点着色器视锥裁剪（强烈建议开启，剔除镜头外 >65% 草叶，大幅提升帧率）。")]
         public bool enableGpuFrustumCulling = true;
 
-        [Tooltip("是否让 3D 草叶自身也投射阴影（默认关闭以保证高帧率；草叶始终会【接收】球门/球/球员阴影！超近景特写可按需开启）。")]
+        [Tooltip("是否让超近景草叶自身投射阴影（默认关闭以保持极高帧率；草叶始终会【接收】球门/足球/球员投射的软阴影！）。")]
         public bool castGrassBladeShadows = false;
 
-        [Range(1, 5)]
-        [Tooltip("内置程序化草簇包含的弯曲草叶数量（推荐 3 片/簇，兼顾浓密感与极低顶点数）。")]
-        public int proceduralBladesPerTuft = 3;
+        [Range(6, 16)]
+        [Tooltip("内置单个散点草皮块包含的草叶数量（推荐 10~12 片/块，均匀铺满网格不露底，不增加 DrawCall）。")]
+        public int bladesPerMicroPatch = 11;
 
-        [Tooltip("当 Quality Preset 设为 Custom 时生效的自定义双环密度参数。")]
+        [Tooltip("当 Quality Preset 设为 Custom 时生效的自定义三环密度参数。")]
         public FC26RingSettings customRingSettings = FC26RingSettings.FromPreset(FC26GrassQualityPreset.High_FC26Match);
 
         // =====================================================================
@@ -126,26 +130,27 @@ namespace FC26PitchTurfPro
 
         public Color lushLightGreen = new Color(0.165f, 0.405f, 0.125f, 1f);
         public Color lushDarkGreen = new Color(0.118f, 0.325f, 0.095f, 1f);
-        public Color rootSoilColor = new Color(0.062f, 0.095f, 0.042f, 1f);
+        public Color rootSoilColor = new Color(0.055f, 0.092f, 0.038f, 1f);
         public Color chlorophyllTipTint = new Color(0.31f, 0.53f, 0.165f, 1f);
 
         [Header("5. 3D Grass Blade Physical Profile & Wind")]
-        [Range(0.018f, 0.085f)]
-        [Tooltip("球场修剪草叶高度（真实顶级球场约 0.028m - 0.038m）。")]
-        public float bladeHeight = 0.036f;
+        [Range(0.020f, 0.090f)]
+        [Tooltip("球场修剪草叶高度（默认 0.039m 呈现厚实绿茵绒毯感）。")]
+        public float bladeHeight = 0.039f;
 
-        [Range(0.5f, 2.5f)]
-        public float bladeWidthMultiplier = 1.05f;
-
-        [Range(0.0f, 0.7f)]
-        public float mowingPhysicalLean = 0.32f;
+        [Range(0.6f, 3.0f)]
+        [Tooltip("草叶宽度倍率（调高可进一步增加叶片遮盖浓密度）。")]
+        public float bladeWidthMultiplier = 1.22f;
 
         [Range(0.0f, 0.7f)]
-        public float naturalBladeCurve = 0.24f;
+        public float mowingPhysicalLean = 0.36f;
+
+        [Range(0.0f, 0.7f)]
+        public float naturalBladeCurve = 0.28f;
 
         [Range(0.0f, 0.95f)]
         [Tooltip("草根自阴影环境光遮蔽 (Root AO)，让草皮在阴影和阳光下都有深邃立体感。")]
-        public float rootAmbientOcclusion = 0.64f;
+        public float rootAmbientOcclusion = 0.68f;
 
         [Range(0.0f, 1.4f)]
         [Tooltip("逆光叶绿素次表面透光强度 (Subsurface Scattering)。")]
@@ -156,7 +161,7 @@ namespace FC26PitchTurfPro
 
         [Range(0.0f, 1.0f)]
         [Tooltip("球门区与点球点的真实踩踏磨损强度。")]
-        public float matchWearIntensity = 0.25f;
+        public float matchWearIntensity = 0.24f;
 
         [Range(0.0f, 5.0f)]
         public float windSpeed = 1.55f;
@@ -184,10 +189,11 @@ namespace FC26PitchTurfPro
         [SerializeField, HideInInspector] private Mesh generatedGroundMesh;
         [SerializeField, HideInInspector] private PhysicMaterial sharedTurfPhysicMaterial;
 
-        private Mesh _proceduralTuftMesh;
-        private int _builtTuftBladeCount = -1;
-        private Material _nearRingGrassMat;
-        private Material _midRingGrassMat;
+        private Mesh _proceduralPatchMesh;
+        private int _builtPatchBladeCount = -1;
+        private Material _ring0GrassMat;
+        private Material _ring1GrassMat;
+        private Material _ring2GrassMat;
         private readonly Vector4[] _trampleBuffer = new Vector4[8];
         private readonly List<SphereCollider> _autoBallsCache = new List<SphereCollider>(4);
         private float _nextAutoBallScanTime;
@@ -205,14 +211,23 @@ namespace FC26PitchTurfPro
         private static readonly int PropRingCellSpacing = Shader.PropertyToID("_RingCellSpacing");
         private static readonly int PropRingInnerRadius = Shader.PropertyToID("_RingInnerRadius");
         private static readonly int PropRingOuterRadius = Shader.PropertyToID("_RingOuterRadius");
+        private static readonly int PropRingWidthBoost = Shader.PropertyToID("_RingCoverageWidthBoost");
         private static readonly int PropEnableFrustumCull = Shader.PropertyToID("_EnableShaderFrustumCull");
+        private static readonly int PropIsProceduralPatch = Shader.PropertyToID("_IsProceduralPatch");
 
         public FC26RingSettings ActiveRingSettings =>
             qualityPreset == FC26GrassQualityPreset.Custom
                 ? customRingSettings
                 : FC26RingSettings.FromPreset(qualityPreset);
 
-        public Mesh ActiveGrassMesh => customGrassBladeMesh != null ? customGrassBladeMesh : EnsureProceduralTuftMesh();
+        public Mesh ActiveGrassMesh => customGrassBladeMesh != null ? customGrassBladeMesh : EnsureProceduralPatchMesh();
+
+        public void GetDensityAdjustedGrid(int baseSide, float baseSpacing, out int outSide, out float outSpacing)
+        {
+            float sqrtD = Mathf.Sqrt(Mathf.Clamp(grassDensityMultiplier, 0.35f, 3.0f));
+            outSide = Mathf.Clamp(Mathf.RoundToInt(baseSide * sqrtD), 16, 620);
+            outSpacing = Mathf.Max(0.022f, baseSpacing / sqrtD);
+        }
 
         public int TotalSubmittedInstances
         {
@@ -220,9 +235,30 @@ namespace FC26PitchTurfPro
             {
                 if (!enable3DGrassBlades) return 0;
                 var r = ActiveRingSettings;
-                int count = r.nearGridSide * r.nearGridSide;
-                if (r.enableMidRing) count += r.midGridSide * r.midGridSide;
+                GetDensityAdjustedGrid(r.ring0GridSide, r.ring0CellSpacing, out int s0, out _);
+                int count = s0 * s0;
+                if (r.enableRing1)
+                {
+                    GetDensityAdjustedGrid(r.ring1GridSide, r.ring1CellSpacing, out int s1, out _);
+                    count += s1 * s1;
+                }
+                if (r.enableRing2)
+                {
+                    GetDensityAdjustedGrid(r.ring2GridSide, r.ring2CellSpacing, out int s2, out _);
+                    count += s2 * s2;
+                }
                 return count;
+            }
+        }
+
+        public float HeroBladesPerSquareMeter
+        {
+            get
+            {
+                var r = ActiveRingSettings;
+                GetDensityAdjustedGrid(r.ring0GridSide, r.ring0CellSpacing, out _, out float sp0);
+                int blades = customGrassBladeMesh != null ? 1 : bladesPerMicroPatch;
+                return blades / Mathf.Max(0.0001f, sp0 * sp0);
             }
         }
 
@@ -247,18 +283,18 @@ namespace FC26PitchTurfPro
         {
             RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
             CleanupRuntimeMaterials();
-            if (_proceduralTuftMesh != null)
+            if (_proceduralPatchMesh != null)
             {
-                if (Application.isPlaying) Destroy(_proceduralTuftMesh);
-                else DestroyImmediate(_proceduralTuftMesh);
-                _proceduralTuftMesh = null;
+                if (Application.isPlaying) Destroy(_proceduralPatchMesh);
+                else DestroyImmediate(_proceduralPatchMesh);
+                _proceduralPatchMesh = null;
             }
         }
 
         private void OnValidate()
         {
             ApplyColorThemeIfPreset();
-            if (_builtTuftBladeCount != proceduralBladesPerTuft)
+            if (_builtPatchBladeCount != bladesPerMicroPatch)
             {
                 RebuildProceduralTuftMesh();
             }
@@ -277,21 +313,21 @@ namespace FC26PitchTurfPro
                 case FC26TurfColorTheme.FC26_EuropeanDaylight:
                     lushLightGreen = new Color(0.165f, 0.408f, 0.122f, 1f);
                     lushDarkGreen = new Color(0.116f, 0.326f, 0.092f, 1f);
-                    rootSoilColor = new Color(0.058f, 0.092f, 0.040f, 1f);
+                    rootSoilColor = new Color(0.052f, 0.088f, 0.036f, 1f);
                     chlorophyllTipTint = new Color(0.32f, 0.54f, 0.165f, 1f);
                     break;
 
                 case FC26TurfColorTheme.FC26_NightFloodlight:
                     lushLightGreen = new Color(0.135f, 0.385f, 0.135f, 1f);
                     lushDarkGreen = new Color(0.092f, 0.295f, 0.098f, 1f);
-                    rootSoilColor = new Color(0.045f, 0.078f, 0.038f, 1f);
+                    rootSoilColor = new Color(0.042f, 0.075f, 0.034f, 1f);
                     chlorophyllTipTint = new Color(0.26f, 0.50f, 0.18f, 1f);
                     break;
 
                 case FC26TurfColorTheme.WembleyAutumnLush:
                     lushLightGreen = new Color(0.185f, 0.390f, 0.115f, 1f);
                     lushDarkGreen = new Color(0.132f, 0.308f, 0.085f, 1f);
-                    rootSoilColor = new Color(0.072f, 0.082f, 0.042f, 1f);
+                    rootSoilColor = new Color(0.068f, 0.080f, 0.038f, 1f);
                     chlorophyllTipTint = new Color(0.35f, 0.51f, 0.15f, 1f);
                     break;
             }
@@ -398,24 +434,24 @@ namespace FC26PitchTurfPro
             }
         }
 
-        private Mesh EnsureProceduralTuftMesh()
+        private Mesh EnsureProceduralPatchMesh()
         {
-            if (_proceduralTuftMesh == null || _builtTuftBladeCount != proceduralBladesPerTuft)
+            if (_proceduralPatchMesh == null || _builtPatchBladeCount != bladesPerMicroPatch)
             {
                 RebuildProceduralTuftMesh();
             }
-            return _proceduralTuftMesh;
+            return _proceduralPatchMesh;
         }
 
         public void RebuildProceduralTuftMesh()
         {
-            if (_proceduralTuftMesh != null)
+            if (_proceduralPatchMesh != null)
             {
-                if (Application.isPlaying) Destroy(_proceduralTuftMesh);
-                else DestroyImmediate(_proceduralTuftMesh);
+                if (Application.isPlaying) Destroy(_proceduralPatchMesh);
+                else DestroyImmediate(_proceduralPatchMesh);
             }
-            _proceduralTuftMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(proceduralBladesPerTuft, 3, 0.165f);
-            _builtTuftBladeCount = proceduralBladesPerTuft;
+            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.21f);
+            _builtPatchBladeCount = bladesPerMicroPatch;
         }
 
         private void EnsureGrassRingMaterials()
@@ -423,20 +459,29 @@ namespace FC26PitchTurfPro
             Shader bladeShader = Shader.Find(GrassBladeShaderName);
             if (bladeShader == null) return;
 
-            if (_nearRingGrassMat == null || _nearRingGrassMat.shader != bladeShader)
+            if (_ring0GrassMat == null || _ring0GrassMat.shader != bladeShader)
             {
-                _nearRingGrassMat = new Material(bladeShader)
+                _ring0GrassMat = new Material(bladeShader)
                 {
-                    name = "M_FC26_GrassBlades_NearRing",
+                    name = "M_FC26_GrassBlades_Ring0_Hero",
                     hideFlags = HideFlags.HideAndDontSave
                 };
             }
 
-            if (_midRingGrassMat == null || _midRingGrassMat.shader != bladeShader)
+            if (_ring1GrassMat == null || _ring1GrassMat.shader != bladeShader)
             {
-                _midRingGrassMat = new Material(bladeShader)
+                _ring1GrassMat = new Material(bladeShader)
                 {
-                    name = "M_FC26_GrassBlades_MidRing",
+                    name = "M_FC26_GrassBlades_Ring1_Near",
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            }
+
+            if (_ring2GrassMat == null || _ring2GrassMat.shader != bladeShader)
+            {
+                _ring2GrassMat = new Material(bladeShader)
+                {
+                    name = "M_FC26_GrassBlades_Ring2_Broadcast",
                     hideFlags = HideFlags.HideAndDontSave
                 };
             }
@@ -444,18 +489,17 @@ namespace FC26PitchTurfPro
 
         private void CleanupRuntimeMaterials()
         {
-            if (_nearRingGrassMat != null)
-            {
-                if (Application.isPlaying) Destroy(_nearRingGrassMat);
-                else DestroyImmediate(_nearRingGrassMat);
-                _nearRingGrassMat = null;
-            }
-            if (_midRingGrassMat != null)
-            {
-                if (Application.isPlaying) Destroy(_midRingGrassMat);
-                else DestroyImmediate(_midRingGrassMat);
-                _midRingGrassMat = null;
-            }
+            DestroyMatSafe(ref _ring0GrassMat);
+            DestroyMatSafe(ref _ring1GrassMat);
+            DestroyMatSafe(ref _ring2GrassMat);
+        }
+
+        private static void DestroyMatSafe(ref Material m)
+        {
+            if (m == null) return;
+            if (Application.isPlaying) Destroy(m);
+            else DestroyImmediate(m);
+            m = null;
         }
 
         public void SyncAllMaterialProperties()
@@ -468,28 +512,44 @@ namespace FC26PitchTurfPro
             }
 
             Mesh activeBladeMesh = ActiveGrassMesh;
+            bool isProcedural = customGrassBladeMesh == null;
             Bounds meshBounds = activeBladeMesh != null ? activeBladeMesh.bounds : new Bounds(new Vector3(0f, 0.5f, 0f), Vector3.one);
-            float refHeight = Mathf.Max(0.001f, meshBounds.size.y);
-            float minY = meshBounds.min.y;
+            float refHeight = isProcedural ? 1.0f : Mathf.Max(0.001f, meshBounds.size.y);
+            float minY = isProcedural ? 0.0f : meshBounds.min.y;
 
             FC26RingSettings rings = ActiveRingSettings;
 
-            if (_nearRingGrassMat != null)
+            if (_ring0GrassMat != null)
             {
-                ApplyBladeMaterialCommon(_nearRingGrassMat, refHeight, minY);
-                _nearRingGrassMat.SetInt(PropRingGridSide, Mathf.Max(8, rings.nearGridSide));
-                _nearRingGrassMat.SetFloat(PropRingCellSpacing, Mathf.Max(0.03f, rings.nearCellSpacing));
-                _nearRingGrassMat.SetFloat(PropRingInnerRadius, 0f);
-                _nearRingGrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(2f, rings.nearOuterRadius));
+                GetDensityAdjustedGrid(rings.ring0GridSide, rings.ring0CellSpacing, out int s0, out float sp0);
+                ApplyBladeMaterialCommon(_ring0GrassMat, refHeight, minY, isProcedural);
+                _ring0GrassMat.SetInt(PropRingGridSide, s0);
+                _ring0GrassMat.SetFloat(PropRingCellSpacing, sp0);
+                _ring0GrassMat.SetFloat(PropRingInnerRadius, 0f);
+                _ring0GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(2f, rings.ring0OuterRadius));
+                _ring0GrassMat.SetFloat(PropRingWidthBoost, rings.ring0WidthBoost);
             }
 
-            if (_midRingGrassMat != null)
+            if (_ring1GrassMat != null)
             {
-                ApplyBladeMaterialCommon(_midRingGrassMat, refHeight, minY);
-                _midRingGrassMat.SetInt(PropRingGridSide, Mathf.Max(8, rings.midGridSide));
-                _midRingGrassMat.SetFloat(PropRingCellSpacing, Mathf.Max(0.05f, rings.midCellSpacing));
-                _midRingGrassMat.SetFloat(PropRingInnerRadius, Mathf.Max(0f, rings.midInnerRadius));
-                _midRingGrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(rings.midInnerRadius + 2f, rings.midOuterRadius));
+                GetDensityAdjustedGrid(rings.ring1GridSide, rings.ring1CellSpacing, out int s1, out float sp1);
+                ApplyBladeMaterialCommon(_ring1GrassMat, refHeight, minY, isProcedural);
+                _ring1GrassMat.SetInt(PropRingGridSide, s1);
+                _ring1GrassMat.SetFloat(PropRingCellSpacing, sp1);
+                _ring1GrassMat.SetFloat(PropRingInnerRadius, Mathf.Max(0f, rings.ring1InnerRadius));
+                _ring1GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(rings.ring1InnerRadius + 2f, rings.ring1OuterRadius));
+                _ring1GrassMat.SetFloat(PropRingWidthBoost, rings.ring1WidthBoost);
+            }
+
+            if (_ring2GrassMat != null)
+            {
+                GetDensityAdjustedGrid(rings.ring2GridSide, rings.ring2CellSpacing, out int s2, out float sp2);
+                ApplyBladeMaterialCommon(_ring2GrassMat, refHeight, minY, isProcedural);
+                _ring2GrassMat.SetInt(PropRingGridSide, s2);
+                _ring2GrassMat.SetFloat(PropRingCellSpacing, sp2);
+                _ring2GrassMat.SetFloat(PropRingInnerRadius, Mathf.Max(0f, rings.ring2InnerRadius));
+                _ring2GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(rings.ring2InnerRadius + 2f, rings.ring2OuterRadius));
+                _ring2GrassMat.SetFloat(PropRingWidthBoost, rings.ring2WidthBoost);
             }
         }
 
@@ -526,7 +586,7 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_WearIntensity", matchWearIntensity);
         }
 
-        private void ApplyBladeMaterialCommon(Material mat, float refHeight, float minY)
+        private void ApplyBladeMaterialCommon(Material mat, float refHeight, float minY, bool isProcedural)
         {
             mat.SetTexture("_BladeAlbedoAlphaMap", customGrassBladeAlbedoAlpha);
             mat.SetFloat("_UseBladeTexture", customGrassBladeAlbedoAlpha != null ? 1f : 0f);
@@ -549,6 +609,7 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_NaturalDroop", naturalBladeCurve);
             mat.SetFloat("_MeshReferenceHeight", refHeight);
             mat.SetFloat("_MeshMinY", minY);
+            mat.SetFloat(PropIsProceduralPatch, isProcedural ? 1f : 0f);
 
             mat.SetFloat("_RootAOStrength", rootAmbientOcclusion);
             mat.SetFloat("_SpecSmoothness", specularSmoothness);
@@ -577,7 +638,6 @@ namespace FC26PitchTurfPro
 
             int count = 0;
 
-            // 1. Custom manually assigned trample targets
             if (customTrampleTargets != null)
             {
                 for (int i = 0; i < customTrampleTargets.Count && count < 8; i++)
@@ -591,10 +651,9 @@ namespace FC26PitchTurfPro
                 }
             }
 
-            // 2. Auto-detect soccer balls in scene (throttled scan so zero per-frame overhead)
             if (autoTrackSoccerBalls && count < 8)
             {
-                float now = Application.isPlaying ? Time.unscaledTime : (float) (System.Environment.TickCount & 0x7FFFFFFF) * 0.001f;
+                float now = Application.isPlaying ? Time.unscaledTime : (float)(System.Environment.TickCount & 0x7FFFFFFF) * 0.001f;
                 if (_autoBallsCache.Count == 0 || now >= _nextAutoBallScanTime)
                 {
                     _nextAutoBallScanTime = now + 1.5f;
@@ -631,14 +690,13 @@ namespace FC26PitchTurfPro
 
             EnsureGrassRingMaterials();
             Mesh bladeMesh = ActiveGrassMesh;
-            if (bladeMesh == null || _nearRingGrassMat == null) return;
+            if (bladeMesh == null || _ring0GrassMat == null) return;
 
             UpdateGlobalPitchAndTrampleUniforms();
 
-            // Compute camera cone half-angle cosine (diagonal FOV + generous 14 deg safety margin)
             float vFovRad = cam.fieldOfView * Mathf.Deg2Rad;
             float hFovRad = 2f * Mathf.Atan(Mathf.Tan(vFovRad * 0.5f) * Mathf.Max(1f, cam.aspect));
-            float halfDiagRad = 0.5f * Mathf.Sqrt(vFovRad * vFovRad + hFovRad * hFovRad) + 14f * Mathf.Deg2Rad;
+            float halfDiagRad = 0.5f * Mathf.Sqrt(vFovRad * vFovRad + hFovRad * hFovRad) + 15f * Mathf.Deg2Rad;
             float minCos = halfDiagRad >= Mathf.PI ? -1f : Mathf.Cos(Mathf.Min(Mathf.PI, halfDiagRad));
 
             Vector3 camPos = cam.transform.position;
@@ -652,34 +710,43 @@ namespace FC26PitchTurfPro
             Bounds pitchWorldBounds = new Bounds(transform.position, new Vector3(totalW + totalL, 12f, totalW + totalL));
             ShadowCastingMode shadowMode = castGrassBladeShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
-            // Submit Ring 0: High-Density Hero Grass Ring (1 Draw Call)
-            _nearRingGrassMat.SetVector(PropRenderCamPos, camPos4);
-            _nearRingGrassMat.SetVector(PropRenderCamFwd, camFwd4);
-            _nearRingGrassMat.SetFloat(PropFrustumMinCos, minCos);
+            // Submit Ring 0: Hero Close-Up Ultra-Dense Carpet (1 Draw Call)
+            _ring0GrassMat.SetVector(PropRenderCamPos, camPos4);
+            _ring0GrassMat.SetVector(PropRenderCamFwd, camFwd4);
+            _ring0GrassMat.SetFloat(PropFrustumMinCos, minCos);
 
-            int nearCount = Mathf.Max(8, rings.nearGridSide) * Mathf.Max(8, rings.nearGridSide);
+            GetDensityAdjustedGrid(rings.ring0GridSide, rings.ring0CellSpacing, out int s0, out _);
             Graphics.DrawMeshInstancedProcedural(
-                bladeMesh, 0, _nearRingGrassMat, pitchWorldBounds, nearCount,
+                bladeMesh, 0, _ring0GrassMat, pitchWorldBounds, s0 * s0,
                 null, shadowMode, receiveShadows: true, gameObject.layer, cam);
 
-            // Submit Ring 1: Mid-Range Broadcast Transition Ring (1 Draw Call)
-            if (rings.enableMidRing && _midRingGrassMat != null)
+            // Submit Ring 1: Match Near Carpet (1 Draw Call)
+            if (rings.enableRing1 && _ring1GrassMat != null)
             {
-                _midRingGrassMat.SetVector(PropRenderCamPos, camPos4);
-                _midRingGrassMat.SetVector(PropRenderCamFwd, camFwd4);
-                _midRingGrassMat.SetFloat(PropFrustumMinCos, minCos);
+                _ring1GrassMat.SetVector(PropRenderCamPos, camPos4);
+                _ring1GrassMat.SetVector(PropRenderCamFwd, camFwd4);
+                _ring1GrassMat.SetFloat(PropFrustumMinCos, minCos);
 
-                int midCount = Mathf.Max(8, rings.midGridSide) * Mathf.Max(8, rings.midGridSide);
+                GetDensityAdjustedGrid(rings.ring1GridSide, rings.ring1CellSpacing, out int s1, out _);
                 Graphics.DrawMeshInstancedProcedural(
-                    bladeMesh, 0, _midRingGrassMat, pitchWorldBounds, midCount,
+                    bladeMesh, 0, _ring1GrassMat, pitchWorldBounds, s1 * s1,
+                    null, ShadowCastingMode.Off, receiveShadows: true, gameObject.layer, cam);
+            }
+
+            // Submit Ring 2: Broadcast Transition Carpet (1 Draw Call)
+            if (rings.enableRing2 && _ring2GrassMat != null)
+            {
+                _ring2GrassMat.SetVector(PropRenderCamPos, camPos4);
+                _ring2GrassMat.SetVector(PropRenderCamFwd, camFwd4);
+                _ring2GrassMat.SetFloat(PropFrustumMinCos, minCos);
+
+                GetDensityAdjustedGrid(rings.ring2GridSide, rings.ring2CellSpacing, out int s2, out _);
+                Graphics.DrawMeshInstancedProcedural(
+                    bladeMesh, 0, _ring2GrassMat, pitchWorldBounds, s2 * s2,
                     null, ShadowCastingMode.Off, receiveShadows: true, gameObject.layer, cam);
             }
         }
 
-        /// <summary>
-        /// Checks if the active URP RenderPipelineAsset has an overly short Shadow Distance (e.g. 1m-10m)
-        /// which would clip shadows on a 105m x 68m stadium pitch.
-        /// </summary>
         public static bool IsUrpShadowDistanceTooShort(out float currentDist)
         {
             currentDist = QualitySettings.shadowDistance;

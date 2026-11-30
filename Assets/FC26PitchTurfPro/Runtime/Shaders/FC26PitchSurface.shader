@@ -138,21 +138,33 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
                 return o;
             }
 
-            // Procedural multi-scale turf fiber normal & micro-AO for crisp close-up AND anti-aliased distance
-            void EvalProceduralTurfMicroDetail(float2 pitchXZ, float camDist, out float3 detailNormalTS, out float microAO, out float colorVar)
+            // Procedural 3-layer parallax micro-shell thatch + fiber normal so even looking straight down
+            // between 3D grass blades reveals dense layered short grass shoots instead of flat floor!
+            void EvalProceduralTurfMicroDetail(float2 pitchXZ, float3 viewDirLS, float camDist, out float3 detailNormalTS, out float microAO, out float colorVar, out float shootHighlight)
             {
-                float detailFade = 1.0 - smoothstep(8.0, 52.0, camDist);
-                float2 uvFine = pitchXZ * _MicroVelvetScale;
-                float n1 = FC26ValueNoise(uvFine);
-                float n2 = FC26ValueNoise(uvFine * 2.35 + float2(11.7, 5.3));
+                float detailFade = 1.0 - smoothstep(10.0, 56.0, camDist);
+                float parallaxFade = 1.0 - smoothstep(4.0, 22.0, camDist);
+
+                // Parallax ray offset into virtual 2.2cm understory thatch
+                float2 parallaxDir = (viewDirLS.xz / max(abs(viewDirLS.y), 0.28)) * (0.018 * parallaxFade);
+
+                float2 uvBase = pitchXZ * (_MicroVelvetScale * 1.45);
+                float s0 = FC26ValueNoise(uvBase - parallaxDir * 0.90);
+                float s1 = FC26ValueNoise((uvBase - parallaxDir * 0.45) * 1.85 + float2(7.3, 13.1));
+                float s2 = FC26ValueNoise(uvBase * 2.95 + float2(19.7, 4.9));
+
+                // Layered micro-blade silhouette in understory
+                float thatchCanopy = max(s0 * 0.65, max(s1 * 0.88, (s2 - 0.25) * 1.25));
+                shootHighlight = saturate((s2 - 0.52) * 2.1) * parallaxFade;
+
                 float macroPatch = FC26Fbm2(pitchXZ * 0.35);
 
-                float hX = FC26ValueNoise(uvFine + float2(0.35, 0.0)) - n1;
-                float hY = FC26ValueNoise(uvFine + float2(0.0, 0.35)) - n1;
-                detailNormalTS = normalize(float3(-hX * 1.15 * detailFade, -hY * 1.15 * detailFade, 1.0));
+                float hX = FC26ValueNoise(uvBase + float2(0.38, 0.0)) - s1;
+                float hY = FC26ValueNoise(uvBase + float2(0.0, 0.38)) - s1;
+                detailNormalTS = normalize(float3(-hX * 1.45 * detailFade, -hY * 1.45 * detailFade, 1.0));
 
-                // Micro root crevices give velvety depth right under the 3D grass blades so there is ZERO LOD seam
-                microAO = lerp(1.0, lerp(0.58, 1.08, saturate(n1 * 0.65 + n2 * 0.35)), detailFade * 0.85);
+                // Rich deep root pockets under 3D blades eliminate any "flat floor" impression
+                microAO = lerp(1.0, lerp(0.42, 1.08, saturate(thatchCanopy)), detailFade * 0.92);
                 colorVar = macroPatch;
             }
 
@@ -226,15 +238,16 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
                 float viewGrain = dot(-viewXZ, mowerDirWS); // +1 looking along fiber bend, -1 looking into tips
                 float anisoShift = viewGrain * _AnisoSheen * 0.22 * (1.0 - abs(V.y) * 0.55);
 
-                // 3. Base grass palette + subtle organic macro variation
+                // 3. Base grass palette + parallax understory shoots + subtle organic macro variation
+                float3 viewDirLS = normalize(mul((float3x3)unity_WorldToObject, V));
                 float3 procNormalTS;
-                float microAO, macroVar;
-                EvalProceduralTurfMicroDetail(pitchXZ, camDist, procNormalTS, microAO, macroVar);
+                float microAO, macroVar, shootHighlight;
+                EvalProceduralTurfMicroDetail(pitchXZ, viewDirLS, camDist, procNormalTS, microAO, macroVar, shootHighlight);
 
                 float bandBlend = saturate(stripe01 + anisoShift);
                 half3 grassCol = lerp(_LushDarkColor.rgb, _LushLightColor.rgb, lerp(0.5 - _StripeContrast, 0.5 + _StripeContrast, bandBlend));
-                grassCol = lerp(grassCol * 0.93, grassCol * 1.07, macroVar);
-                grassCol = lerp(grassCol, _DryTipTint.rgb, saturate((macroVar - 0.58) * 0.35));
+                grassCol = lerp(grassCol * 0.90, grassCol * 1.08, macroVar);
+                grassCol = lerp(grassCol, _DryTipTint.rgb, saturate((macroVar - 0.58) * 0.35 + shootHighlight * 0.28));
 
                 // Optional Custom Ground Albedo Texture Slot
                 float2 tiledUV = pitchXZ * _GroundTiling;
