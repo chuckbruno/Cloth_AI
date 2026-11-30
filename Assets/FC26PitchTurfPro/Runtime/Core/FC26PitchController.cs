@@ -84,8 +84,8 @@ namespace FC26PitchTurfPro
         [Range(2.0f, 15.0f)] public float apronMargin = 7.0f;
         [Range(0.0f, 12.0f)] public float outerSurroundBorder = 4.0f;
         [Range(0.08f, 0.20f)] public float chalkLineWidth = 0.12f;
-        [Range(0.0f, 1.0f)] public float chalkStrength = 0.94f;
-        public Color chalkColor = new Color(0.95f, 0.97f, 0.96f, 1f);
+        [Range(0.0f, 1.0f)] public float chalkStrength = 0.68f;
+        public Color chalkColor = new Color(0.91f, 0.94f, 0.86f, 1f);
 
         // =====================================================================
         // 4. Multi-Tone Grass, Earthy-Yellow Patches & View-Angle Fiber Shift
@@ -95,33 +95,34 @@ namespace FC26PitchTurfPro
         public FC26MowingPattern mowingPattern = FC26MowingPattern.ClassicTransverseStripes;
 
         [Range(6, 30)] public int mowingStripeCount = 18;
-        [Range(0.0f, 0.40f)] public float stripeContrast = 0.17f;
+        [Range(0.0f, 0.40f)] public float stripeContrast = 0.13f;
 
         [Range(0.0f, 1.0f)]
         [Tooltip("全场深绿与浅绿自然斑块变化强度（消除单调平铺感）。")]
-        public float macroVariationStrength = 0.52f;
+        public float macroVariationStrength = 0.28f;
 
         [Range(0.0f, 1.0f)]
         [Tooltip("土黄色枯草/踩踏草斑强度（球门区、中圈及全场自然散布的土黄细节）。")]
-        public float earthyPatchStrength = 0.45f;
+        public float earthyPatchStrength = 0.22f;
 
         [Range(0.0f, 1.0f)]
         [Tooltip("不同簇草叶随机朝向旋涡权重。")]
-        public float swirlGrainWeight = 0.58f;
+        public float swirlGrainWeight = 0.52f;
 
         [Range(0.0f, 1.0f)]
         [Tooltip("相机旋转时的草丝深浅变化强度（模拟草叶朝向不同引起的顺逆光深浅流动感！）。")]
-        public float viewAngleGrainShift = 0.55f;
+        public float viewAngleGrainShift = 0.38f;
 
         [Range(0.0f, 1.0f)]
-        public float anisotropicSheen = 0.44f;
+        public float anisotropicSheen = 0.36f;
 
-        public Color lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
-        public Color lushDarkGreen = new Color(0.158f, 0.400f, 0.102f, 1f);
-        public Color darkPatchTint = new Color(0.32f, 0.36f, 0.28f, 1f);
-        public Color lightPatchTint = new Color(0.54f, 0.58f, 0.34f, 1f);
-        public Color earthySpotColor = new Color(0.36f, 0.29f, 0.115f, 1f);
-        public Color chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
+        public Color lushLightGreen = new Color(0.415f, 0.576f, 0.142f, 1f);
+        public Color lushDarkGreen = new Color(0.352f, 0.514f, 0.108f, 1f);
+        public Color darkPatchTint = new Color(0.38f, 0.42f, 0.32f, 1f);
+        public Color lightPatchTint = new Color(0.52f, 0.54f, 0.40f, 1f);
+        public Color earthySpotColor = new Color(0.45f, 0.41f, 0.15f, 1f);
+        public Color chlorophyllTipTint = new Color(0.52f, 0.64f, 0.20f, 1f);
+        public Color apronSurroundColor = new Color(0.46f, 0.31f, 0.27f, 1f);
 
         // =====================================================================
         // 5. Fuller 3D Grass Blade Profile & Wind
@@ -295,30 +296,30 @@ namespace FC26PitchTurfPro
             switch (colorTheme)
             {
                 case FC26TurfColorTheme.FC26_EuropeanDaylight:
-                    lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
-                    lushDarkGreen = new Color(0.158f, 0.400f, 0.102f, 1f);
-                    darkPatchTint = new Color(0.32f, 0.36f, 0.28f, 1f);
-                    lightPatchTint = new Color(0.54f, 0.58f, 0.34f, 1f);
-                    earthySpotColor = new Color(0.36f, 0.29f, 0.115f, 1f);
-                    chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
+                    lushLightGreen = new Color(0.415f, 0.576f, 0.142f, 1f);
+                    lushDarkGreen = new Color(0.352f, 0.514f, 0.108f, 1f);
+                    darkPatchTint = new Color(0.38f, 0.42f, 0.32f, 1f);
+                    lightPatchTint = new Color(0.52f, 0.54f, 0.40f, 1f);
+                    earthySpotColor = new Color(0.45f, 0.41f, 0.15f, 1f);
+                    chlorophyllTipTint = new Color(0.52f, 0.64f, 0.20f, 1f);
                     break;
 
                 case FC26TurfColorTheme.FC26_NightFloodlight:
-                    lushLightGreen = new Color(0.175f, 0.465f, 0.155f, 1f);
-                    lushDarkGreen = new Color(0.125f, 0.370f, 0.115f, 1f);
-                    darkPatchTint = new Color(0.28f, 0.35f, 0.28f, 1f);
-                    lightPatchTint = new Color(0.52f, 0.56f, 0.45f, 1f);
-                    earthySpotColor = new Color(0.30f, 0.27f, 0.13f, 1f);
-                    chlorophyllTipTint = new Color(0.29f, 0.55f, 0.20f, 1f);
+                    lushLightGreen = new Color(0.325f, 0.505f, 0.155f, 1f);
+                    lushDarkGreen = new Color(0.268f, 0.440f, 0.118f, 1f);
+                    darkPatchTint = new Color(0.36f, 0.41f, 0.32f, 1f);
+                    lightPatchTint = new Color(0.50f, 0.54f, 0.41f, 1f);
+                    earthySpotColor = new Color(0.38f, 0.34f, 0.14f, 1f);
+                    chlorophyllTipTint = new Color(0.44f, 0.60f, 0.20f, 1f);
                     break;
 
                 case FC26TurfColorTheme.WembleyAutumnLush:
-                    lushLightGreen = new Color(0.235f, 0.475f, 0.135f, 1f);
-                    lushDarkGreen = new Color(0.175f, 0.385f, 0.100f, 1f);
-                    darkPatchTint = new Color(0.31f, 0.35f, 0.25f, 1f);
-                    lightPatchTint = new Color(0.57f, 0.56f, 0.41f, 1f);
-                    earthySpotColor = new Color(0.38f, 0.31f, 0.14f, 1f);
-                    chlorophyllTipTint = new Color(0.37f, 0.55f, 0.17f, 1f);
+                    lushLightGreen = new Color(0.435f, 0.540f, 0.142f, 1f);
+                    lushDarkGreen = new Color(0.368f, 0.478f, 0.108f, 1f);
+                    darkPatchTint = new Color(0.38f, 0.40f, 0.30f, 1f);
+                    lightPatchTint = new Color(0.54f, 0.54f, 0.38f, 1f);
+                    earthySpotColor = new Color(0.48f, 0.40f, 0.15f, 1f);
+                    chlorophyllTipTint = new Color(0.54f, 0.62f, 0.18f, 1f);
                     break;
             }
         }
@@ -565,6 +566,7 @@ namespace FC26PitchTurfPro
             mat.SetColor("_LightPatchColor", lightPatchTint);
             mat.SetColor("_EarthySpotColor", earthySpotColor);
             mat.SetColor("_DryTipTint", chlorophyllTipTint);
+            mat.SetColor("_ApronSurroundColor", apronSurroundColor);
             mat.SetColor("_ChalkColor", chalkColor);
 
             mat.SetFloat("_MacroVariationStrength", macroVariationStrength);
@@ -607,6 +609,7 @@ namespace FC26PitchTurfPro
             mat.SetColor("_LightPatchColor", lightPatchTint);
             mat.SetColor("_EarthySpotColor", earthySpotColor);
             mat.SetColor("_DryTipTint", chlorophyllTipTint);
+            mat.SetColor("_ApronSurroundColor", apronSurroundColor);
             mat.SetColor("_ChalkColor", chalkColor);
 
             mat.SetFloat("_MacroVariationStrength", macroVariationStrength);

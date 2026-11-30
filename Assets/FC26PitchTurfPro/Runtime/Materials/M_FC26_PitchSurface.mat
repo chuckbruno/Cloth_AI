@@ -54,39 +54,39 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AnisoSheen: 0.44
+    - _AnisoSheen: 0.36
     - _ApronMargin: 7
-    - _ChalkStrength: 0.94
-    - _EarthyPatchStrength: 0.45
+    - _ChalkStrength: 0.68
+    - _EarthyPatchStrength: 0.22
     - _GroundTiling: 0.72
     - _LineWidth: 0.12
-    - _MacroVariationStrength: 0.52
+    - _MacroVariationStrength: 0.28
     - _MicroVelvetScale: 55
     - _MowingPattern: 0
     - _NormalScale: 1
     - _PitchLength: 105
     - _PitchWidth: 68
     - _SpecSmoothness: 0.36
-    - _StripeContrast: 0.17
+    - _StripeContrast: 0.13
     - _StripeCount: 18
     - _SubsurfaceScatter: 0.58
-    - _SwirlGrainWeight: 0.58
+    - _SwirlGrainWeight: 0.52
     - _UseBaseGrassMap: 1
     - _UseGrassMaskMap: 1
     - _UseGrassNormalMap: 1
     - _UsePatternMaskMap: 0
     - _UsePitchMacroMap: 1
     - _UseTurfFlowMap: 1
-    - _ViewGrainShift: 0.55
+    - _ViewGrainShift: 0.38
     - _WearIntensity: 0.2
     m_Colors:
-    - _ApronSurroundColor: {r: 0.089999996, g: 0.20999995, b: 0.10999996, a: 1}
-    - _ChalkColor: {r: 0.95, g: 0.97, b: 0.96, a: 1}
-    - _DarkPatchColor: {r: 0.32, g: 0.36, b: 0.28, a: 1}
-    - _DryTipTint: {r: 0.34, g: 0.58, b: 0.18, a: 1}
-    - _EarthySpotColor: {r: 0.36, g: 0.29, b: 0.115, a: 1}
-    - _LightPatchColor: {r: 0.54, g: 0.58, b: 0.34, a: 1}
-    - _LushDarkColor: {r: 0.158, g: 0.4, b: 0.102, a: 1}
-    - _LushLightColor: {r: 0.215, g: 0.495, b: 0.142, a: 1}
+    - _ApronSurroundColor: {r: 0.46, g: 0.31, b: 0.27, a: 1}
+    - _ChalkColor: {r: 0.91, g: 0.94, b: 0.86, a: 1}
+    - _DarkPatchColor: {r: 0.38, g: 0.42, b: 0.32, a: 1}
+    - _DryTipTint: {r: 0.52, g: 0.64, b: 0.2, a: 1}
+    - _EarthySpotColor: {r: 0.45, g: 0.41, b: 0.15, a: 1}
+    - _LightPatchColor: {r: 0.52, g: 0.54, b: 0.4, a: 1}
+    - _LushDarkColor: {r: 0.352, g: 0.514, b: 0.108, a: 1}
+    - _LushLightColor: {r: 0.415, g: 0.576, b: 0.142, a: 1}
     - _RootSoilColor: {r: 0.145, g: 0.185, b: 0.088, a: 1}
   m_BuildTextureStacks: []

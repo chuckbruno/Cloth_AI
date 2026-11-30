@@ -126,6 +126,11 @@ namespace FC26PitchTurfPro.EditorTools
 
             try
             {
+                // 0. Exact EA Sports FC Broadcast Sideline Camera Match (Goal on right, penalty arc center-left!):
+                RenderSingleShot(cam, outDir, "00_EA_Broadcast_MatchAngle.png",
+                    pitch.transform.TransformPoint(new Vector3(41.5f, 16.5f, 25.5f)),
+                    pitch.transform.TransformPoint(new Vector3(-1.5f, 0.2f, 36.5f)), 31f);
+
                 // 1. Macro Close-Up: Taller fuller 3D blades, ball shadow & natural grass nuance
                 RenderSingleShot(cam, outDir, "01_Macro_BallAndBlades.png",
                     ballPos + new Vector3(-0.55f, 0.28f, -0.72f),

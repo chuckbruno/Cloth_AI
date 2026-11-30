@@ -19,33 +19,33 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
         _NormalScale ("Ground Normal Strength", Range(0.0, 2.0)) = 0.85
 
         [Header(FC26 Multi Tone Grass and Earthy Patch Palette)]
-        _LushLightColor ("Mower Light Band Green", Color) = (0.215, 0.495, 0.142, 1)
-        _LushDarkColor ("Mower Dark Band Green", Color) = (0.160, 0.405, 0.105, 1)
-        _DarkPatchColor ("Macro Rich Dark Green Tint", Color) = (0.31, 0.36, 0.28, 1)
-        _LightPatchColor ("Macro Fresh Light Green Tint", Color) = (0.54, 0.56, 0.44, 1)
-        _EarthySpotColor ("Earthy-Yellow Dry Turf / Loam Spot Color", Color) = (0.34, 0.30, 0.14, 1)
-        _MacroVariationStrength ("Macro Dark/Light Green Variation", Range(0.0, 1.0)) = 0.68
-        _EarthyPatchStrength ("Earthy-Yellow Spot Intensity", Range(0.0, 1.0)) = 0.52
-        _DryTipTint ("Chlorophyll Tip & SSS Tint", Color) = (0.34, 0.58, 0.18, 1)
-        _ApronSurroundColor ("Outer Stadium Surround Color", Color) = (0.15, 0.17, 0.16, 1)
+        _LushLightColor ("Mower Light Band Green", Color) = (0.415, 0.576, 0.142, 1)
+        _LushDarkColor ("Mower Dark Band Green", Color) = (0.352, 0.514, 0.108, 1)
+        _DarkPatchColor ("Macro Rich Dark Green Tint", Color) = (0.38, 0.42, 0.32, 1)
+        _LightPatchColor ("Macro Fresh Light Green Tint", Color) = (0.52, 0.54, 0.40, 1)
+        _EarthySpotColor ("Earthy-Yellow Dry Turf / Loam Spot Color", Color) = (0.45, 0.41, 0.15, 1)
+        _MacroVariationStrength ("Macro Dark/Light Green Variation", Range(0.0, 1.0)) = 0.28
+        _EarthyPatchStrength ("Earthy-Yellow Spot Intensity", Range(0.0, 1.0)) = 0.22
+        _DryTipTint ("Chlorophyll Tip & SSS Tint", Color) = (0.52, 0.64, 0.20, 1)
+        _ApronSurroundColor ("Outer Stadium Surround Color", Color) = (0.46, 0.31, 0.27, 1)
 
         [Header(FIFA Pitch Dimensions and Markings)]
         _PitchWidth ("FIFA Pitch Width (X, meters)", Float) = 68.0
         _PitchLength ("FIFA Pitch Length (Z, meters)", Float) = 105.0
         _ApronMargin ("Turf Apron Margin (meters)", Float) = 7.0
         _LineWidth ("Chalk Line Width (meters)", Range(0.06, 0.22)) = 0.12
-        _ChalkColor ("Chalk Paint Color", Color) = (0.95, 0.97, 0.96, 1)
-        _ChalkStrength ("Chalk Line Opacity", Range(0.0, 1.0)) = 0.94
+        _ChalkColor ("Chalk Paint Color", Color) = (0.91, 0.94, 0.86, 1)
+        _ChalkStrength ("Chalk Line Opacity", Range(0.0, 1.0)) = 0.68
 
         [Header(Mowing Stripes and View Dependent Fiber Grain)]
         _MowingPattern ("Mowing Pattern (0=Bands,1=Check,2=Ring,3=Diag)", Int) = 0
         _StripeCount ("Mowing Stripe Count", Float) = 18.0
-        _StripeContrast ("Mowing Stripe Albedo Contrast", Range(0.0, 0.5)) = 0.15
-        _AnisoSheen ("Mowing Stripe View Sheen", Range(0.0, 1.0)) = 0.42
-        _SwirlGrainWeight ("Grass Clump Orientation Swirl Weight", Range(0.0, 1.0)) = 0.62
-        _ViewGrainShift ("Camera-Rotate Grass Texture Shift", Range(0.0, 1.0)) = 0.48
-        _SpecSmoothness ("Fiber Specular Smoothness", Range(0.05, 0.75)) = 0.36
-        _SubsurfaceScatter ("Sun Backlit SSS Strength", Range(0.0, 1.5)) = 0.58
+        _StripeContrast ("Mowing Stripe Albedo Contrast", Range(0.0, 0.5)) = 0.13
+        _AnisoSheen ("Mowing Stripe View Sheen", Range(0.0, 1.0)) = 0.36
+        _SwirlGrainWeight ("Grass Clump Orientation Swirl Weight", Range(0.0, 1.0)) = 0.52
+        _ViewGrainShift ("Camera-Rotate Grass Texture Shift", Range(0.0, 1.0)) = 0.36
+        _SpecSmoothness ("Fiber Specular Smoothness", Range(0.05, 0.75)) = 0.30
+        _SubsurfaceScatter ("Sun Backlit SSS Strength", Range(0.0, 1.5)) = 0.48
     }
 
     SubShader

@@ -17,16 +17,16 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
         _GroundTiling ("Ground Tiling", Float) = 0.72
 
         [Header(FC26 Multi Tone Grass and Earthy Patch Palette)]
-        _LushLightColor ("Mower Light Band Green", Color) = (0.215, 0.495, 0.142, 1)
-        _LushDarkColor ("Mower Dark Band Green", Color) = (0.160, 0.405, 0.105, 1)
-        _DarkPatchColor ("Macro Rich Dark Green Tint", Color) = (0.31, 0.36, 0.28, 1)
-        _LightPatchColor ("Macro Fresh Light Green Tint", Color) = (0.54, 0.56, 0.44, 1)
-        _EarthySpotColor ("Earthy-Yellow Dry Turf / Loam Spot Color", Color) = (0.34, 0.30, 0.14, 1)
-        _MacroVariationStrength ("Macro Dark/Light Green Variation", Range(0.0, 1.0)) = 0.68
-        _EarthyPatchStrength ("Earthy-Yellow Spot Intensity", Range(0.0, 1.0)) = 0.52
-        _DryTipTint ("Chlorophyll Tip & SSS Tint", Color) = (0.34, 0.58, 0.18, 1)
-        _ChalkColor ("Chalk Paint Color", Color) = (0.95, 0.97, 0.96, 1)
-        _ChalkStrength ("Chalk Paint Strength", Range(0.0, 1.0)) = 0.94
+        _LushLightColor ("Mower Light Band Green", Color) = (0.415, 0.576, 0.142, 1)
+        _LushDarkColor ("Mower Dark Band Green", Color) = (0.352, 0.514, 0.108, 1)
+        _DarkPatchColor ("Macro Rich Dark Green Tint", Color) = (0.38, 0.42, 0.32, 1)
+        _LightPatchColor ("Macro Fresh Light Green Tint", Color) = (0.52, 0.54, 0.40, 1)
+        _EarthySpotColor ("Earthy-Yellow Dry Turf / Loam Spot Color", Color) = (0.45, 0.41, 0.15, 1)
+        _MacroVariationStrength ("Macro Dark/Light Green Variation", Range(0.0, 1.0)) = 0.28
+        _EarthyPatchStrength ("Earthy-Yellow Spot Intensity", Range(0.0, 1.0)) = 0.22
+        _DryTipTint ("Chlorophyll Tip & SSS Tint", Color) = (0.52, 0.64, 0.20, 1)
+        _ChalkColor ("Chalk Paint Color", Color) = (0.91, 0.94, 0.86, 1)
+        _ChalkStrength ("Chalk Paint Strength", Range(0.0, 1.0)) = 0.68
 
         [Header(Grass Blade Dimensions and Bending)]
         _BladeHeight ("Stadium Grass Height (meters)", Range(0.02, 0.14)) = 0.062

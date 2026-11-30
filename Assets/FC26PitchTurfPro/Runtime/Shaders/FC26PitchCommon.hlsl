@@ -153,21 +153,20 @@ void FC26EvalMacroAndEarthyVariation(
     float greenVar = saturate(macroTexSample.r * 0.62 + macroTexSample.g * 0.26 + detailMacroSample.g * 0.12);
     outMacroLushness = greenVar;
 
-    // Pure saturated chlorophyll dark-emerald <-> sunlit warm spring-green modulation (ZERO grey desaturation!)
-    half3 multDark = half3(0.76, 0.80, 0.72);
-    half3 multLight = half3(1.24, 1.20, 0.96);
+    // Pure warm-olive sunlit turf modulation matching EA FC26 broadcast colorimetry
+    half3 multDark = half3(0.84, 0.86, 0.78);
+    half3 multLight = half3(1.16, 1.13, 1.04);
     half3 greenMult = lerp(multDark, multLight, greenVar);
-    // Allow user custom tint adjustment around default
-    half3 userRatio = lerp(darkPatchTint, lightPatchTint, greenVar) * 2.25;
+    half3 userRatio = lerp(darkPatchTint, lightPatchTint, greenVar) * 2.22;
     half3 combinedMult = lerp(greenMult, userRatio, 0.35);
     inoutGrassCol = lerp(inoutGrassCol, inoutGrassCol * combinedMult, saturate(macroStrength));
 
-    // Earthy-yellow / dry thatch spots: warm golden-ochre sandy turf spots
-    float rawSpot = macroTexSample.b * lerp(0.68, 1.32, detailMacroSample.b);
-    float spotMask = saturate((rawSpot - 0.22) * 1.30) * saturate(earthyStrength);
+    // Subtle warm golden-olive dry turf wear pockets
+    float rawSpot = macroTexSample.b * lerp(0.72, 1.28, detailMacroSample.b);
+    float spotMask = saturate((rawSpot - 0.24) * 1.25) * saturate(earthyStrength);
     outEarthySpotMask = spotMask;
 
-    inoutGrassCol = lerp(inoutGrassCol, earthySpotColor, spotMask * 0.68);
+    inoutGrassCol = lerp(inoutGrassCol, earthySpotColor, spotMask * 0.55);
 }
 
 // =============================================================================
@@ -383,16 +382,20 @@ void FC26EvalTrampling(float3 worldPos, out float2 pushXZ, out float compress01,
     }
 }
 
+float FC26ApplyFineBladeTextureDetailScalar(half3 stochasticTexLinear)
+{
+    float texLuma = max(dot(stochasticTexLinear, half3(0.2126, 0.7152, 0.0722)), 0.04);
+    float refLuma = 0.245;
+    float normalizedRatio = (texLuma / refLuma) - 1.0;
+    return clamp(1.0 + normalizedRatio * 0.95, 0.88, 1.12);
+}
+
 half3 FC26ApplyFineBladeTextureDetail(half3 baseCol, half3 stochasticTexLinear, float useTex)
 {
     if (useTex < 0.5)
         return baseCol;
 
-    float texLuma = max(dot(stochasticTexLinear, half3(0.2126, 0.7152, 0.0722)), 0.04);
-    float refLuma = 0.236;
-    float normalizedRatio = (texLuma / refLuma) - 1.0;
-    float detailGain = clamp(1.0 + normalizedRatio * 1.35, 0.82, 1.20);
-    return baseCol * detailGain;
+    return baseCol * FC26ApplyFineBladeTextureDetailScalar(stochasticTexLinear);
 }
 
 // =============================================================================
@@ -414,16 +417,14 @@ half3 FC26ApplyViewDependentFiberShift(
 
     float shift = grainAlign * viewShiftStrength * clumpSheenMask * angleGate * (1.0 - earthyMask * 0.65);
 
-    // STRICTLY MULTIPLICATIVE saturated chlorophyll shift (ZERO additive grey milkiness!):
-    // Looking with bent grass grain -> warm sunlit golden-emerald sheen;
-    // Looking against grass grain  -> deep rich velvety dark emerald!
-    half3 warmSunlitGreen = baseCol * half3(1.28, 1.24, 1.02);
-    half3 deepVelvetGreen = baseCol * half3(0.74, 0.79, 0.72);
+    // Velvety warm golden-olive directional grass grain shift when rotating camera (pure warm chlorophyll, zero pale blue!)
+    half3 warmSunlitGreen = baseCol * half3(1.14, 1.15, 0.94);
+    half3 deepVelvetGreen = baseCol * half3(0.86, 0.88, 0.84);
 
     if (shift >= 0.0)
-        return lerp(baseCol, warmSunlitGreen, saturate(shift * 0.85));
+        return lerp(baseCol, warmSunlitGreen, saturate(shift * 0.72));
     else
-        return lerp(baseCol, deepVelvetGreen, saturate(-shift * 0.85));
+        return lerp(baseCol, deepVelvetGreen, saturate(-shift * 0.72));
 }
 
 // =============================================================================
@@ -448,18 +449,19 @@ half3 FC26ShadeTurfLightUnified(
     float wrapNdl = saturate((dot(N, L) + 0.26) / 1.26);
     float shadow = light.shadowAttenuation * light.distanceAttenuation;
 
-    // Anisotropic grass fiber specular driven by local swirl + mower orientation!
-    float3 fiberAxis = normalize(float3(fiberDirWS.x * 0.52, 0.85, fiberDirWS.y * 0.52));
+    // Anisotropic grass fiber specular tinted by warm chlorophyll (eliminates pale white/blue glare when looking toward sun!)
+    float3 fiberAxis = normalize(float3(fiberDirWS.x * 0.48, 0.88, fiberDirWS.y * 0.48));
     float tdh = dot(fiberAxis, H);
     float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
-    float specExp = exp2(lerp(2.8, 6.8, 1.0 - roughness));
-    float spec = pow(sinTH, specExp) * (1.0 - roughness) * 0.20 * (1.0 - earthyMask * 0.65) * (1.0 - chalkMask * 0.75);
+    float specExp = exp2(lerp(2.6, 6.2, 1.0 - roughness));
+    float specFactor = pow(sinTH, specExp) * (1.0 - roughness) * 0.12 * (1.0 - earthyMask * 0.65) * (1.0 - chalkMask * 0.75);
+    half3 specCol = lerp(albedo * 2.8, tipTint * 1.15, 0.45) * specFactor;
 
     float backView = pow(saturate(dot(V, -L)), 2.6);
     float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - earthyMask * 0.55);
-    half3 sssCol = tipTint * (sss * 0.40);
+    half3 sssCol = tipTint * (sss * 0.34);
 
-    return (albedo * wrapNdl + spec + sssCol) * light.color * shadow;
+    return (albedo * wrapNdl + specCol + sssCol) * light.color * shadow;
 }
 
 #endif // FC26_PITCH_COMMON_INCLUDED
