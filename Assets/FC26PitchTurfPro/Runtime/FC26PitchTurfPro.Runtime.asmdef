@@ -1,0 +1,19 @@
+{
+  "name": "FC26PitchTurfPro.Runtime",
+  "rootNamespace": "FC26PitchTurfPro",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.Mathematics",
+    "GoalNetPhysicsPro.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,209 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5044367788585108814
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2789330469148140229}
+  - component: {fileID: 3602646454916197144}
+  m_Layer: 0
+  m_Name: P_FC26_FIFA11v11_Pitch
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2789330469148140229
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5044367788585108814}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3777994585458249457}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3602646454916197144
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5044367788585108814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59a002ca0b9a32042b0efa02ecd22489, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  customGrassBladeMesh: {fileID: 0}
+  customGrassBladeAlbedoAlpha: {fileID: 0}
+  customBladeAlphaCutoff: 0.35
+  customGrassBladeNormal: {fileID: 0}
+  customGroundAlbedo: {fileID: 0}
+  customGroundNormal: {fileID: 0}
+  customGroundMaskAO: {fileID: 0}
+  customPatternMask: {fileID: 0}
+  customGroundTiling: 1.25
+  qualityPreset: 2
+  enable3DGrassBlades: 1
+  enableGpuFrustumCulling: 1
+  castGrassBladeShadows: 0
+  proceduralBladesPerTuft: 3
+  customRingSettings:
+    nearGridSide: 264
+    nearCellSpacing: 0.092
+    nearOuterRadius: 12.1
+    enableMidRing: 1
+    midGridSide: 264
+    midCellSpacing: 0.235
+    midInnerRadius: 9.6
+    midOuterRadius: 30.8
+  pitchLength: 105
+  pitchWidth: 68
+  apronMargin: 7
+  outerSurroundBorder: 4
+  chalkLineWidth: 0.12
+  chalkStrength: 0.94
+  chalkColor: {r: 0.95, g: 0.97, b: 0.96, a: 1}
+  colorTheme: 0
+  mowingPattern: 0
+  mowingStripeCount: 18
+  stripeContrast: 0.16
+  anisotropicSheen: 0.44
+  lushLightGreen: {r: 0.165, g: 0.408, b: 0.122, a: 1}
+  lushDarkGreen: {r: 0.116, g: 0.326, b: 0.092, a: 1}
+  rootSoilColor: {r: 0.058, g: 0.092, b: 0.04, a: 1}
+  chlorophyllTipTint: {r: 0.32, g: 0.54, b: 0.165, a: 1}
+  bladeHeight: 0.036
+  bladeWidthMultiplier: 1.05
+  mowingPhysicalLean: 0.32
+  naturalBladeCurve: 0.24
+  rootAmbientOcclusion: 0.64
+  subsurfaceScattering: 0.68
+  specularSmoothness: 0.36
+  matchWearIntensity: 0.25
+  windSpeed: 1.55
+  windStrength: 0.007
+  autoTrackSoccerBalls: 1
+  customTrampleTargets: []
+  defaultTrampleRadius: 0.12
+  sharedGroundMaterial: {fileID: 2100000, guid: 81139c1594bbd1a49a3b5af4314f8ea3,
+    type: 2}
+  generatedGroundMesh: {fileID: 4300000, guid: f29d3e67665d71c4492b7b0c174c9591, type: 2}
+  sharedTurfPhysicMaterial: {fileID: 13400000, guid: a6aa264d7086348498c3f901da1e2008,
+    type: 2}
+--- !u!1 &9200145070555613064
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3777994585458249457}
+  - component: {fileID: 1834672155561541435}
+  - component: {fileID: 1923178461877793854}
+  - component: {fileID: 735003841627641347}
+  m_Layer: 0
+  m_Name: PitchSurface_Ground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3777994585458249457
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200145070555613064}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2789330469148140229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1834672155561541435
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200145070555613064}
+  m_Mesh: {fileID: 4300000, guid: f29d3e67665d71c4492b7b0c174c9591, type: 2}
+--- !u!23 &1923178461877793854
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200145070555613064}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 81139c1594bbd1a49a3b5af4314f8ea3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &735003841627641347
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200145070555613064}
+  m_Material: {fileID: 13400000, guid: a6aa264d7086348498c3f901da1e2008, type: 2}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 90, y: 0.5, z: 127}
+  m_Center: {x: 0, y: -0.25, z: 0}
