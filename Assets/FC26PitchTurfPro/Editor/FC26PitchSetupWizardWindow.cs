@@ -235,6 +235,7 @@ namespace FC26PitchTurfPro.EditorTools
             ctrl.customGrassBladeMesh = customMesh;
             ctrl.customGrassBladeAlbedoAlpha = customBladeTex;
             ctrl.customGroundAlbedo = customGroundTex;
+            ctrl.TryAutoBindDefaultTurfTextures();
             ctrl.ApplyColorThemeIfPreset();
 
             if (saveAssets)
@@ -439,7 +440,7 @@ namespace FC26PitchTurfPro.EditorTools
             Transform ballTr = null;
             if (spawnShooterAndBall)
             {
-                Vector3 penSpotWorld = pitchTransform.TransformPoint(new Vector3(0f, 0.11f, halfL - 11.0f));
+                Vector3 penSpotWorld = pitchTransform.TransformPoint(new Vector3(0.55f, 0.11f, halfL - 10.6f));
                 GameObject ball = GoalNetSetupWizardWindow.CreateConfiguredSoccerBallObject("SoccerBall_Match", penSpotWorld, null);
                 ballTr = ball.transform;
 

@@ -50,7 +50,7 @@ namespace FC26PitchTurfPro
         public Texture2D customPatternMask;
 
         [Range(0.2f, 5.0f)]
-        public float customGroundTiling = 1.25f;
+        public float customGroundTiling = 0.74f;
 
         // =====================================================================
         // 2. Performance & 3-Ring LOD Density (性能档位与浓密度倍率)
@@ -72,9 +72,9 @@ namespace FC26PitchTurfPro
         [Tooltip("是否让超近景草叶自身投射阴影（默认关闭以保持极高帧率；草叶始终会【接收】球门/足球/球员投射的软阴影！）。")]
         public bool castGrassBladeShadows = false;
 
-        [Range(6, 16)]
-        [Tooltip("内置单个散点草皮块包含的草叶数量（推荐 10~12 片/块，均匀铺满网格不露底，不增加 DrawCall）。")]
-        public int bladesPerMicroPatch = 11;
+        [Range(6, 18)]
+        [Tooltip("内置单个散点草皮块包含的草叶数量（推荐 13~15 片纤细草叶/块，浓密细腻不露底）。")]
+        public int bladesPerMicroPatch = 14;
 
         [Tooltip("当 Quality Preset 设为 Custom 时生效的自定义三环密度参数。")]
         public FC26RingSettings customRingSettings = FC26RingSettings.FromPreset(FC26GrassQualityPreset.High_FC26Match);
@@ -128,10 +128,10 @@ namespace FC26PitchTurfPro
         [Tooltip("各向异性草丝光泽强度（随镜头角度与阳光方向真实变化的草皮丝绒高光）。")]
         public float anisotropicSheen = 0.44f;
 
-        public Color lushLightGreen = new Color(0.165f, 0.405f, 0.125f, 1f);
-        public Color lushDarkGreen = new Color(0.118f, 0.325f, 0.095f, 1f);
-        public Color rootSoilColor = new Color(0.055f, 0.092f, 0.038f, 1f);
-        public Color chlorophyllTipTint = new Color(0.31f, 0.53f, 0.165f, 1f);
+        public Color lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
+        public Color lushDarkGreen = new Color(0.162f, 0.410f, 0.108f, 1f);
+        public Color rootSoilColor = new Color(0.145f, 0.185f, 0.088f, 1f);
+        public Color chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
 
         [Header("5. 3D Grass Blade Physical Profile & Wind")]
         [Range(0.020f, 0.090f)]
@@ -140,7 +140,7 @@ namespace FC26PitchTurfPro
 
         [Range(0.6f, 3.0f)]
         [Tooltip("草叶宽度倍率（调高可进一步增加叶片遮盖浓密度）。")]
-        public float bladeWidthMultiplier = 1.22f;
+        public float bladeWidthMultiplier = 1.25f;
 
         [Range(0.0f, 0.7f)]
         public float mowingPhysicalLean = 0.36f;
@@ -148,20 +148,20 @@ namespace FC26PitchTurfPro
         [Range(0.0f, 0.7f)]
         public float naturalBladeCurve = 0.28f;
 
-        [Range(0.0f, 0.95f)]
-        [Tooltip("草根自阴影环境光遮蔽 (Root AO)，让草皮在阴影和阳光下都有深邃立体感。")]
-        public float rootAmbientOcclusion = 0.68f;
+        [Range(0.0f, 0.50f)]
+        [Tooltip("近景草叶根尖对比度（零均值平衡设计：近看立体分明，远看自动归零不发黑、不闪烁）。")]
+        public float rootAmbientOcclusion = 0.22f;
 
         [Range(0.0f, 1.4f)]
         [Tooltip("逆光叶绿素次表面透光强度 (Subsurface Scattering)。")]
-        public float subsurfaceScattering = 0.68f;
+        public float subsurfaceScattering = 0.58f;
 
         [Range(0.05f, 0.8f)]
-        public float specularSmoothness = 0.36f;
+        public float specularSmoothness = 0.34f;
 
         [Range(0.0f, 1.0f)]
         [Tooltip("球门区与点球点的真实踩踏磨损强度。")]
-        public float matchWearIntensity = 0.24f;
+        public float matchWearIntensity = 0.20f;
 
         [Range(0.0f, 5.0f)]
         public float windSpeed = 1.55f;
@@ -264,6 +264,7 @@ namespace FC26PitchTurfPro
 
         private void OnEnable()
         {
+            TryAutoBindDefaultTurfTextures();
             ApplyColorThemeIfPreset();
             RebuildPitchGroundIfNeeded();
             EnsureGrassRingMaterials();
@@ -271,6 +272,19 @@ namespace FC26PitchTurfPro
 
             RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
             RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+        }
+
+        public void TryAutoBindDefaultTurfTextures()
+        {
+#if UNITY_EDITOR
+            const string texRoot = "Assets/FC26PitchTurfPro/Runtime/Textures/";
+            if (customGroundAlbedo == null)
+                customGroundAlbedo = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfAlbedo.png");
+            if (customGroundNormal == null)
+                customGroundNormal = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfNormal.png");
+            if (customGroundMaskAO == null)
+                customGroundMaskAO = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfMaskAO.png");
+#endif
         }
 
         private void OnDisable()
@@ -311,24 +325,24 @@ namespace FC26PitchTurfPro
             switch (colorTheme)
             {
                 case FC26TurfColorTheme.FC26_EuropeanDaylight:
-                    lushLightGreen = new Color(0.165f, 0.408f, 0.122f, 1f);
-                    lushDarkGreen = new Color(0.116f, 0.326f, 0.092f, 1f);
-                    rootSoilColor = new Color(0.052f, 0.088f, 0.036f, 1f);
-                    chlorophyllTipTint = new Color(0.32f, 0.54f, 0.165f, 1f);
+                    lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
+                    lushDarkGreen = new Color(0.162f, 0.410f, 0.108f, 1f);
+                    rootSoilColor = new Color(0.145f, 0.185f, 0.088f, 1f);
+                    chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
                     break;
 
                 case FC26TurfColorTheme.FC26_NightFloodlight:
-                    lushLightGreen = new Color(0.135f, 0.385f, 0.135f, 1f);
-                    lushDarkGreen = new Color(0.092f, 0.295f, 0.098f, 1f);
-                    rootSoilColor = new Color(0.042f, 0.075f, 0.034f, 1f);
-                    chlorophyllTipTint = new Color(0.26f, 0.50f, 0.18f, 1f);
+                    lushLightGreen = new Color(0.175f, 0.465f, 0.155f, 1f);
+                    lushDarkGreen = new Color(0.128f, 0.375f, 0.118f, 1f);
+                    rootSoilColor = new Color(0.115f, 0.165f, 0.082f, 1f);
+                    chlorophyllTipTint = new Color(0.29f, 0.55f, 0.20f, 1f);
                     break;
 
                 case FC26TurfColorTheme.WembleyAutumnLush:
-                    lushLightGreen = new Color(0.185f, 0.390f, 0.115f, 1f);
-                    lushDarkGreen = new Color(0.132f, 0.308f, 0.085f, 1f);
-                    rootSoilColor = new Color(0.068f, 0.080f, 0.038f, 1f);
-                    chlorophyllTipTint = new Color(0.35f, 0.51f, 0.15f, 1f);
+                    lushLightGreen = new Color(0.235f, 0.475f, 0.135f, 1f);
+                    lushDarkGreen = new Color(0.178f, 0.390f, 0.102f, 1f);
+                    rootSoilColor = new Color(0.155f, 0.180f, 0.082f, 1f);
+                    chlorophyllTipTint = new Color(0.37f, 0.55f, 0.17f, 1f);
                     break;
             }
         }
@@ -450,7 +464,7 @@ namespace FC26PitchTurfPro
                 if (Application.isPlaying) Destroy(_proceduralPatchMesh);
                 else DestroyImmediate(_proceduralPatchMesh);
             }
-            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.21f);
+            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.135f);
             _builtPatchBladeCount = bladesPerMicroPatch;
         }
 
@@ -581,8 +595,8 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_StripeCount", mowingStripeCount);
             mat.SetFloat("_StripeContrast", stripeContrast);
             mat.SetFloat("_AnisoSheen", anisotropicSheen);
-            mat.SetFloat("_SpecSmoothness", specularSmoothness * 0.9f);
-            mat.SetFloat("_SubsurfaceScatter", subsurfaceScattering * 0.55f);
+            mat.SetFloat("_SpecSmoothness", specularSmoothness);
+            mat.SetFloat("_SubsurfaceScatter", subsurfaceScattering);
             mat.SetFloat("_WearIntensity", matchWearIntensity);
         }
 

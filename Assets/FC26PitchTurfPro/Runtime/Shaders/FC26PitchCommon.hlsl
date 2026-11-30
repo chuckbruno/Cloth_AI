@@ -2,19 +2,17 @@
 #define FC26_PITCH_COMMON_INCLUDED
 
 // =============================================================================
-// FC26 Pitch Turf Pro - Shared HLSL Library
-// Used by BOTH FC26PitchSurface.shader and FC26GrassBlades.shader so markings,
-// mowing stripes, anisotropic fiber directions, wear zones, and ball trampling
-// match with sub-millimeter precision across base turf and 3D grass blades.
+// FC26 Pitch Turf Pro - Unified Turf Markings, Dual-Scale Anti-Tile Texture,
+// Mowing Anisotropy & Shared Lighting Library.
+// Sharing the EXACT same albedo + lighting math between FC26PitchSurface.shader
+// and FC26GrassBlades.shader guarantees ZERO concentric ring brightness seams!
 // =============================================================================
 
-// Global Interactive Trample Array (set by FC26PitchController: xyz = worldPos, w = radius)
 int _FC26_TrampleCount;
 float4 _FC26_TrampleSpheres[8];
 float4x4 _FC26_PitchWorldToLocal;
 float4x4 _FC26_PitchLocalToWorld;
 
-// Fast deterministic hashes without sin() precision artifacts across large stadium coords
 float FC26Hash12(float2 p)
 {
     float3 p3 = frac(float3(p.xyx) * 0.1031);
@@ -58,7 +56,14 @@ float FC26Fbm2(float2 p)
     return v;
 }
 
-// Segment distance helper in 2D
+// Rotates UV by ~34 degrees for dual-scale anti-tiling macro breakup
+float2 FC26RotateUV34(float2 uv)
+{
+    const float c = 0.82903757;
+    const float s = 0.55919290;
+    return float2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+}
+
 float FC26DistSegmentAxisX(float2 p, float yVal, float xMin, float xMax)
 {
     float dx = max(max(xMin - p.x, 0.0), p.x - xMax);
@@ -74,10 +79,7 @@ float FC26DistSegmentAxisY(float2 p, float xVal, float yMin, float yMax)
 }
 
 // =============================================================================
-// Exact IFAB / FIFA Law 1 Soccer Pitch Markings Signed Distance (in meters)
-// pitchXZ.x = lateral coordinate (-halfW .. +halfW, standard 68m)
-// pitchXZ.y = longitudinal coordinate (-halfL .. +halfL, standard 105m)
-// Returns signed distance from center of nearest chalk line (<= halfLineWidth is on line)
+// Exact IFAB / FIFA Law 1 Soccer Pitch Markings Signed Distance (meters)
 // =============================================================================
 float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLength, float halfLineW)
 {
@@ -99,27 +101,27 @@ float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLe
     d = min(d, abs(centerDist - 9.15));
     d = min(d, max(0.0, centerDist - (0.11 - halfLineW)));
 
-    // 4. Penalty Area (40.32m x 16.5m -> halfW = 20.16m)
+    // 4. Penalty Area (40.32m x 16.5m)
     float penHalfW = min(20.16, halfW - 1.0);
     float penDepth = min(16.5, halfL * 0.42);
     float penFrontZ = halfL - penDepth;
     d = min(d, FC26DistSegmentAxisX(p, penFrontZ, 0.0, penHalfW));
     d = min(d, FC26DistSegmentAxisY(p, penHalfW, penFrontZ, halfL));
 
-    // 5. Goal Area / 6-Yard Box (18.32m x 5.5m -> halfW = 9.16m)
+    // 5. Goal Area / 6-Yard Box (18.32m x 5.5m)
     float sixHalfW = min(9.16, penHalfW * 0.6);
     float sixDepth = min(5.5, penDepth * 0.45);
     float sixFrontZ = halfL - sixDepth;
     d = min(d, FC26DistSegmentAxisX(p, sixFrontZ, 0.0, sixHalfW));
     d = min(d, FC26DistSegmentAxisY(p, sixHalfW, sixFrontZ, halfL));
 
-    // 6. Penalty Spot (11.0m from goal line, R = 0.11m filled)
+    // 6. Penalty Spot (11.0m from goal line)
     float penSpotDistFromGoal = min(11.0, penDepth * 0.72);
     float2 penSpot = float2(0.0, halfL - penSpotDistFromGoal);
     float distToSpot = length(p - penSpot);
     d = min(d, max(0.0, distToSpot - (0.11 - halfLineW)));
 
-    // 7. Penalty Arc (R = 9.15m from penalty spot, strictly outside penalty box: p.y <= penFrontZ)
+    // 7. Penalty Arc (R = 9.15m outside penalty area)
     float arcRadius = 9.15;
     float dyBox = penSpot.y - penFrontZ;
     if (arcRadius > dyBox + 0.05)
@@ -131,14 +133,14 @@ float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLe
         d = min(d, dArc);
     }
 
-    // 8. Corner Arcs (R = 1.0m inside all 4 corners)
+    // 8. Corner Arcs (R = 1.0m)
     float2 corner = float2(halfW, halfL);
     float dCorner = (p.x <= halfW && p.y <= halfL)
         ? abs(length(p - corner) - 1.0)
         : 1e5;
     d = min(d, dCorner);
 
-    // 9. Technical photographer / coaching hash marks outside goal line (optional subtle FIFA detail)
+    // 9. Technical 9.15m coaching marks outside boundary
     float nineFifteenMarkX = halfW - 9.15;
     if (nineFifteenMarkX > 0.0)
     {
@@ -149,26 +151,16 @@ float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLe
     return d;
 }
 
-// Evaluates anti-aliased chalk line mask [0..1]
 float FC26EvalChalkLineMask(float2 pitchXZ, float pitchWidth, float pitchLength, float lineWidth, float filterWidth)
 {
     float halfLineW = lineWidth * 0.5;
     float d = FC26GetPitchLineCenterDist(pitchXZ, pitchWidth, pitchLength, halfLineW);
-    float aa = max(filterWidth, 0.006);
-    float mask = 1.0 - smoothstep(halfLineW - aa, halfLineW + aa, d);
-
-    // Subtle organic chalk paint grain so close-up inspection looks like real painted grass
-    float grain = lerp(0.88, 1.0, FC26ValueNoise(pitchXZ * 38.0));
-    return saturate(mask * grain);
+    float aa = max(filterWidth, 0.008);
+    return saturate(1.0 - smoothstep(halfLineW - aa, halfLineW + aa, d));
 }
 
 // =============================================================================
 // FC26 Mowing Pattern & Physical Grass Fiber Lean Direction
-// patternMode: 0 = Classic Transverse Stripes, 1 = Premier Checkered,
-//              2 = Concentric Stadium Rings,  3 = Diagonal Diamond
-// Outputs:
-//   stripe01   : [0..1] alternating mower band factor
-//   mowerDirXZ : normalized 2D direction grass fibers were rolled by the mower
 // =============================================================================
 void FC26EvalMowingPattern(
     float2 pitchXZ,
@@ -181,13 +173,10 @@ void FC26EvalMowingPattern(
 {
     float bandsZ = max(2.0, stripeCount);
     float bandWidthZ = pitchLength / bandsZ;
-
-    // Soft transition width (~9cm) between adjacent mower passes
-    float softEdge = 0.09;
+    float softEdge = 0.12;
 
     if (patternMode == 1)
     {
-        // Premier League Checkered (transverse + longitudinal mower passes)
         float coordZ = (pitchXZ.y + pitchLength * 0.5) / max(bandWidthZ, 0.5);
         float bandsX = max(2.0, round(pitchWidth / max(bandWidthZ, 0.5)));
         float bandWidthX = pitchWidth / bandsX;
@@ -207,7 +196,6 @@ void FC26EvalMowingPattern(
     }
     else if (patternMode == 2)
     {
-        // Champions Concentric Rings
         float ringWidth = max(bandWidthZ, 1.0);
         float rCoord = length(pitchXZ) / ringWidth;
         float rCell = floor(rCoord);
@@ -221,7 +209,6 @@ void FC26EvalMowingPattern(
     }
     else if (patternMode == 3)
     {
-        // Diagonal Crisscross Diamond
         float2 rotP = float2(pitchXZ.x + pitchXZ.y, pitchXZ.y - pitchXZ.x) * 0.70710678;
         float dWidth = max(bandWidthZ, 1.0);
         float c1 = floor(rotP.x / dWidth);
@@ -232,7 +219,6 @@ void FC26EvalMowingPattern(
     }
     else
     {
-        // Default Mode 0: Authentic FC26 Transverse Bands (18 bands across 105m)
         float coordZ = (pitchXZ.y + pitchLength * 0.5) / max(bandWidthZ, 0.5);
         float cellZ = floor(coordZ);
         float fZ = frac(coordZ);
@@ -240,13 +226,12 @@ void FC26EvalMowingPattern(
         float edge = smoothstep(0.0, sw, fZ) * (1.0 - smoothstep(1.0 - sw, 1.0, fZ));
         float parity = fmod(abs(cellZ), 2.0);
         stripe01 = lerp(0.5, parity, edge);
-        mowerDirXZ = normalize(float2(0.05, lerp(-1.0, 1.0, stripe01)));
+        mowerDirXZ = normalize(float2(0.04, lerp(-1.0, 1.0, stripe01)));
     }
 }
 
 // =============================================================================
-// Realistic Match-Day Turf Wear (Goalmouths, Penalty Spots, Center Circle)
-// Returns [0..1] wear factor
+// Subtle Match-Day Turf Wear (Low-frequency only -> zero distance shimmer!)
 // =============================================================================
 float FC26EvalTurfWear(float2 pitchXZ, float pitchWidth, float pitchLength, float wearIntensity)
 {
@@ -255,30 +240,19 @@ float FC26EvalTurfWear(float2 pitchXZ, float pitchWidth, float pitchLength, floa
     float halfL = pitchLength * 0.5;
     float2 p = abs(pitchXZ);
 
-    // Goalmouth heavy goalkeeper footsteps (centered ~1.2m in front of goal line, 4.2m wide)
-    float2 goalMouthDelta = (p - float2(0.0, halfL - 1.15)) / float2(4.0, 2.3);
-    float goalWear = exp(-dot(goalMouthDelta, goalMouthDelta) * 1.45);
+    float2 goalMouthDelta = (p - float2(0.0, halfL - 1.25)) / float2(3.8, 2.1);
+    float goalWear = exp(-dot(goalMouthDelta, goalMouthDelta) * 1.5);
 
-    // Penalty spot cleat wear
-    float2 penSpotDelta = (p - float2(0.0, halfL - 11.0)) / float2(1.3, 1.3);
-    float penWear = exp(-dot(penSpotDelta, penSpotDelta) * 1.8) * 0.55;
+    float2 penSpotDelta = (p - float2(0.0, halfL - 11.0)) / float2(1.2, 1.2);
+    float penWear = exp(-dot(penSpotDelta, penSpotDelta) * 1.8) * 0.45;
 
-    // Subtle midfield traffic
-    float2 midDelta = p / float2(12.0, 14.0);
-    float midWear = exp(-dot(midDelta, midDelta) * 1.2) * 0.25;
-
-    float n = FC26Fbm2(pitchXZ * 1.85);
-    float nDetail = FC26ValueNoise(pitchXZ * 7.4);
-    float combined = saturate((goalWear + penWear + midWear) * lerp(0.45, 1.35, n * 0.65 + nDetail * 0.35));
-    return saturate(combined * wearIntensity);
+    // Low-frequency organic modulation ONLY (0.8m+ scale, never sub-pixel!)
+    float n = FC26Fbm2(pitchXZ * 0.65);
+    return saturate((goalWear + penWear) * lerp(0.55, 1.15, n) * wearIntensity);
 }
 
 // =============================================================================
-// Interactive Ball & Player Cleat Trampling + Contact Ambient Occlusion
-// Outputs:
-//   pushXZ     : world-space horizontal push vector bending grass away from ball/feet
-//   compress01 : [0..1] vertical compression under ball/feet
-//   contactAO  : [0..1] contact shadow multiplier (1 = unoccluded, <1 = nestled shadow)
+// Interactive Ball & Player Cleat Trampling + Soft Contact AO
 // =============================================================================
 void FC26EvalTrampling(float3 worldPos, out float2 pushXZ, out float compress01, out float contactAO)
 {
@@ -296,29 +270,84 @@ void FC26EvalTrampling(float3 worldPos, out float2 pushXZ, out float compress01,
         float distXZ = length(deltaXZ);
         float heightAboveGround = max(0.0, sph.y - worldPos.y - radius * 0.85);
 
-        // Height gate: only trample/occlude when ball/foot is near the turf
         float heightGate = 1.0 - saturate(heightAboveGround / (radius * 2.5));
         if (heightGate > 0.001)
         {
-            float influenceR = radius * 1.65;
+            float influenceR = radius * 1.45;
             if (distXZ < influenceR)
             {
                 float t = 1.0 - saturate(distXZ / influenceR);
                 float smoothT = t * t * (3.0 - 2.0 * t) * heightGate;
                 float2 dir = distXZ > 1e-4 ? (deltaXZ / distXZ) : float2(0.0, 1.0);
-                pushXZ += dir * (smoothT * radius * 0.85);
-                compress01 = max(compress01, smoothT * 0.82);
+                pushXZ += dir * (smoothT * radius * 0.36);
+                compress01 = max(compress01, smoothT * 0.72);
             }
 
-            // Soft contact shadow around bottom of soccer ball so it nestles into the grass
-            float aoR = radius * 2.15;
+            float aoR = radius * 1.85;
             if (distXZ < aoR)
             {
                 float aoT = 1.0 - saturate(distXZ / aoR);
-                contactAO = min(contactAO, lerp(1.0, 0.38, aoT * aoT * heightGate));
+                contactAO = min(contactAO, lerp(1.0, 0.58, aoT * aoT * heightGate));
             }
         }
     }
+}
+
+// =============================================================================
+// Shared Dual-Scale Anti-Tile Albedo Modulation (Zero Black Spots, Zero Grid!)
+// Normalizes texture sample around its mean so Linear color space NEVER double-darkens!
+// =============================================================================
+half3 FC26ApplyGroundTextureDetail(half3 baseStripeGreen, half3 fineTexLinear, half3 macroTexLinear, float useTex)
+{
+    if (useTex < 0.5)
+        return baseStripeGreen;
+
+    half3 blendedTex = lerp(fineTexLinear, macroTexLinear, 0.38);
+    float texLuma = max(dot(blendedTex, half3(0.2126, 0.7152, 0.0722)), 0.04);
+    float refLuma = 0.232;
+    // Expressive botanical turf clumping contrast around 1.0 without ever producing dark spots
+    float normalizedRatio = (texLuma / refLuma) - 1.0;
+    float detailGain = clamp(1.0 + normalizedRatio * 1.55, 0.78, 1.22);
+    half3 chromaTint = clamp(blendedTex / max(texLuma, 0.04), 0.75, 1.25);
+    half3 detailed = baseStripeGreen * detailGain;
+    return lerp(detailed, baseStripeGreen * chromaTint * 0.42 * detailGain, 0.20);
+}
+
+// =============================================================================
+// Shared Single-Light FC26 Turf BRDF (Used identically by Ground & 3D Blades!)
+// =============================================================================
+half3 FC26ShadeTurfLightUnified(
+    Light light,
+    float3 N,
+    float3 V,
+    float2 mowerDirWS,
+    half3 albedo,
+    half3 tipTint,
+    float roughness,
+    float sssStrength,
+    float sssMask,
+    float wear,
+    float chalkMask)
+{
+    float3 L = normalize(light.direction);
+    float3 H = normalize(L + V);
+
+    float wrapNdl = saturate((dot(N, L) + 0.26) / 1.26);
+    float shadow = light.shadowAttenuation * light.distanceAttenuation;
+
+    // Anisotropic mowed grass fiber highlight
+    float3 fiberAxis = normalize(float3(mowerDirWS.x * 0.40, 0.92, mowerDirWS.y * 0.40));
+    float tdh = dot(fiberAxis, H);
+    float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
+    float specExp = exp2(lerp(3.0, 7.0, 1.0 - roughness));
+    float spec = pow(sinTH, specExp) * (1.0 - roughness) * 0.16 * (1.0 - wear * 0.6) * (1.0 - chalkMask * 0.7);
+
+    // Warm chlorophyll backlit translucency (strictly gated by shadow!)
+    float backView = pow(saturate(dot(V, -L)), 2.8);
+    float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - wear * 0.5);
+    half3 sssCol = tipTint * (sss * 0.38);
+
+    return (albedo * wrapNdl + spec + sssCol) * light.color * shadow;
 }
 
 #endif // FC26_PITCH_COMMON_INCLUDED
