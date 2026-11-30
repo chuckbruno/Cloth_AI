@@ -28,27 +28,28 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
         _ChalkColor ("Chalk Paint Color", Color) = (0.91, 0.94, 0.86, 1)
         _ChalkStrength ("Chalk Paint Strength", Range(0.0, 1.0)) = 0.68
 
-        [Header(Grass Blade Dimensions and Bending)]
-        _BladeHeight ("Stadium Grass Height (meters)", Range(0.02, 0.14)) = 0.062
-        _BladeWidthScale ("Blade Width Multiplier", Range(0.3, 3.5)) = 1.35
-        _HeightVariance ("Clump Height Randomness", Range(0.0, 0.6)) = 0.26
-        _MowingBend ("Mower & Swirl Physical Lean", Range(0.0, 0.9)) = 0.44
-        _NaturalDroop ("Blade Natural Curve", Range(0.0, 0.9)) = 0.32
+        [Header(Grass Blade Dimensions and Upright Posture)]
+        _BladeHeight ("Stadium Grass Height (meters)", Range(0.02, 0.14)) = 0.058
+        _BladeWidthScale ("Blade Width Multiplier", Range(0.3, 3.5)) = 1.18
+        _HeightVariance ("Clump Height Randomness", Range(0.0, 0.6)) = 0.22
+        _MowingBend ("Mower & Swirl Physical Lean", Range(0.0, 0.8)) = 0.13
+        _NaturalDroop ("Blade Natural Curve", Range(0.0, 0.8)) = 0.11
         _MeshReferenceHeight ("Source Mesh Height Normalization", Float) = 1.0
         _MeshMinY ("Source Mesh Min Y", Float) = 0.0
         _IsProceduralPatch ("Is Procedural Micro-Sod Patch", Float) = 1.0
 
         [Header(Shading Shadows and View Dependent Fiber Grain)]
-        _RootAOStrength ("3D Blade Crevice Contrast", Range(0.0, 0.6)) = 0.32
-        _SpecSmoothness ("Blade Specular Smoothness", Range(0.05, 0.85)) = 0.36
-        _AnisoSheen ("Mowing Stripe View Sheen", Range(0.0, 1.0)) = 0.42
-        _SwirlGrainWeight ("Grass Clump Orientation Swirl Weight", Range(0.0, 1.0)) = 0.62
-        _ViewGrainShift ("Camera-Rotate Grass Texture Shift", Range(0.0, 1.0)) = 0.48
-        _SubsurfaceScatter ("Sun Backlit Chlorophyll SSS", Range(0.0, 1.5)) = 0.58
+        _RootAOStrength ("3D Blade Crevice Contrast", Range(0.0, 0.6)) = 0.30
+        _BladeShadowOpacity ("Self-Cast Shadow Soft Opacity", Range(0.05, 0.85)) = 0.28
+        _SpecSmoothness ("Blade Specular Smoothness", Range(0.05, 0.85)) = 0.30
+        _AnisoSheen ("Mowing Stripe View Sheen", Range(0.0, 1.0)) = 0.36
+        _SwirlGrainWeight ("Grass Clump Orientation Swirl Weight", Range(0.0, 1.0)) = 0.52
+        _ViewGrainShift ("Camera-Rotate Grass Texture Shift", Range(0.0, 1.0)) = 0.36
+        _SubsurfaceScatter ("Sun Backlit Chlorophyll SSS", Range(0.0, 1.5)) = 0.48
 
         [Header(Wind Breeze)]
         _WindSpeed ("Stadium Breeze Speed", Range(0.0, 6.0)) = 1.55
-        _WindStrength ("Stadium Breeze Amplitude", Range(0.0, 0.06)) = 0.010
+        _WindStrength ("Stadium Breeze Amplitude", Range(0.0, 0.06)) = 0.008
         _WindWaveScale ("Wind Gust Frequency", Float) = 0.45
 
         [Header(Pitch Sync and Ring Instancing)]
@@ -58,13 +59,14 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
         _LineWidth ("Chalk Line Width", Float) = 0.12
         _MowingPattern ("Mowing Pattern", Int) = 0
         _StripeCount ("Mowing Stripe Count", Float) = 18.0
-        _StripeContrast ("Mowing Stripe Contrast", Float) = 0.15
+        _StripeContrast ("Mowing Stripe Contrast", Float) = 0.13
 
-        _RingGridSide ("Ring Grid Side Count", Int) = 310
+        _RingGridSide ("Ring Grid Side Count", Int) = 336
         _RingCellSpacing ("Ring Cell Spacing", Float) = 0.056
         _RingInnerRadius ("Ring Inner Radius", Float) = 0.0
         _RingOuterRadius ("Ring Outer Radius", Float) = 9.2
         _RingCoverageWidthBoost ("Ring Coverage Width Boost", Float) = 1.0
+        _IsOuterMostRing ("Is Outer-Most Horizon Ring", Float) = 0.0
         _EnableShaderFrustumCull ("Enable GPU Frustum Cull", Float) = 1.0
         _FrustumMinCos ("Camera Cone Min Cosine", Float) = 0.35
         _RenderCameraPosWS ("Render Camera Pos WS", Vector) = (0, 2, -10, 1)
@@ -145,6 +147,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float  _IsProceduralPatch;
 
                 float  _RootAOStrength;
+                float  _BladeShadowOpacity;
                 float  _SpecSmoothness;
                 float  _AnisoSheen;
                 float  _SwirlGrainWeight;
@@ -169,6 +172,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float  _RingInnerRadius;
                 float  _RingOuterRadius;
                 float  _RingCoverageWidthBoost;
+                float  _IsOuterMostRing;
                 float  _EnableShaderFrustumCull;
                 float  _FrustumMinCos;
             CBUFFER_END
@@ -225,7 +229,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 float3 camPosLS = mul(_FC26_PitchWorldToLocal, float4(_RenderCameraPosWS.xyz, 1.0)).xyz;
 
-                // Keep 3D grass visible up to much higher broadcast cameras (26m..54m), then smoothly tuck down
                 float camHeight = abs(camPosLS.y);
                 float altitudeFade = 1.0 - smoothstep(26.0, 54.0, camHeight);
                 if (altitudeFade <= 0.005)
@@ -246,38 +249,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float jitterScale = (_IsProceduralPatch > 0.5) ? 0.38 : 0.92;
                 float2 cellCenterXZ = (cellIndex + (rnd.xy - 0.5) * jitterScale) * spacing;
 
-                float organicRadiusMod = lerp(0.86, 1.14, FC26ValueNoise(cellCenterXZ * 0.35));
-                float outerR = _RingOuterRadius * organicRadiusMod;
-                float innerR = _RingInnerRadius * organicRadiusMod;
-
-                float distXZ = length(cellCenterXZ - camPosLS.xz);
-                float dist3D = distance(float3(cellCenterXZ.x, 0.0, cellCenterXZ.y), camPosLS);
-                if (distXZ > outerR || distXZ < innerR)
-                {
-                    return false;
-                }
-
-                if (_EnableShaderFrustumCull > 0.5 && distXZ > 3.0)
-                {
-                    float3 camFwdLS = normalize(mul((float3x3)_FC26_PitchWorldToLocal, _RenderCameraFwdWS.xyz) + float3(1e-5, 0, 0));
-                    float3 toCellLS = normalize(float3(cellCenterXZ.x, 0.0, cellCenterXZ.y) - camPosLS);
-                    if (dot(toCellLS, camFwdLS) < _FrustumMinCos)
-                    {
-                        return false;
-                    }
-                }
-
-                float outerFade = 1.0 - smoothstep(outerR * 0.66, outerR, distXZ);
-                float innerFadeSpan = max(2.6, (outerR - innerR) * 0.28);
-                float innerFade = (_RingInnerRadius > 0.01)
-                    ? smoothstep(innerR, innerR + innerFadeSpan, distXZ)
-                    : 1.0;
-                float ringEnvelope = outerFade * innerFade * altitudeFade;
-                if (ringEnvelope <= 0.003)
-                {
-                    return false;
-                }
-
                 float patchAngle = rnd.z * 6.2831853;
                 float s, c;
                 sincos(patchAngle, s, c);
@@ -292,7 +263,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                         rawScatter.x * c - rawScatter.y * s,
                         rawScatter.x * s + rawScatter.y * c) * spacing;
                     bladeHash = input.uv1.z;
-                    bladeLocalHeightMult = max(0.65, input.uv1.w);
+                    bladeLocalHeightMult = max(0.75, input.uv1.w);
                 }
 
                 float2 rootPitchXZ = cellCenterXZ + bladeScatterOffsetXZ;
@@ -304,12 +275,71 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                     return false;
                 }
 
+                // Evaluate distance at exact blade root with subtle world-locked organic perturbation
+                // so Ring 0 outer edge and Ring 1 inner edge stay 100% phase-locked!
+                float organicRadiusMod = lerp(0.93, 1.07, FC26ValueNoise(rootPitchXZ * 0.40));
+                float outerR = _RingOuterRadius * organicRadiusMod;
+                float innerR = _RingInnerRadius * organicRadiusMod;
+
+                float distXZ = length(rootPitchXZ - camPosLS.xz);
+                float dist3D = distance(float3(rootPitchXZ.x, 0.0, rootPitchXZ.y), camPosLS);
+
+                if (distXZ > outerR || distXZ < innerR)
+                {
+                    return false;
+                }
+
+                if (_EnableShaderFrustumCull > 0.5 && distXZ > 3.0)
+                {
+                    float3 camFwdLS = normalize(mul((float3x3)_FC26_PitchWorldToLocal, _RenderCameraFwdWS.xyz) + float3(1e-5, 0, 0));
+                    float3 toBladeLS = normalize(float3(rootPitchXZ.x, 0.0, rootPitchXZ.y) - camPosLS);
+                    if (dot(toBladeLS, camFwdLS) < _FrustumMinCos)
+                    {
+                        return false;
+                    }
+                }
+
+                // =========================================================================
+                // FULL-HEIGHT STOCHASTIC BLADE HANDOFF BETWEEN RINGS (ZERO BLURRY DIP!):
+                // Between Ring 0 <-> Ring 1 (7.0m..9.2m) and Ring 1 <-> Ring 2 (17.8m..21.4m),
+                // blades NEVER shrink down into stubby 1cm nubs! Instead, individual blades
+                // hand off stochastically at 100% FULL HEIGHT so grass stays crisp everywhere!
+                // =========================================================================
+                float handoffSpan = 2.2 * organicRadiusMod;
+                float innerKeep = (_RingInnerRadius > 0.01)
+                    ? smoothstep(innerR, innerR + handoffSpan, distXZ)
+                    : 1.0;
+
+                float bladeKeepRand = frac(bladeHash * 0.83 + rnd.x * 0.41 + rnd.y * 0.29);
+                float bladeScaleFactor = 1.0;
+
+                if (_IsOuterMostRing > 0.5)
+                {
+                    // Outer-most ring (32m..43m): stochastic incoming handoff at inner edge, smooth horizon taper at far outer edge
+                    float inBladeVis = saturate((innerKeep - bladeKeepRand * 0.78) / 0.22);
+                    float horizonFade = 1.0 - smoothstep(outerR * 0.75, outerR, distXZ);
+                    bladeScaleFactor = inBladeVis * horizonFade * altitudeFade;
+                }
+                else
+                {
+                    // Ring 0 & Ring 1: stochastic full-height handoff at BOTH inner and outer overlap!
+                    float outerKeep = 1.0 - smoothstep(outerR - handoffSpan, outerR, distXZ);
+                    float combinedKeep = min(innerKeep, outerKeep);
+                    // Blades remain at 100% FULL HEIGHT until their individual stochastic threshold!
+                    float bladeActive = saturate((combinedKeep - bladeKeepRand * 0.80) / 0.20);
+                    bladeScaleFactor = bladeActive * altitudeFade;
+                }
+
+                if (bladeScaleFactor <= 0.005)
+                {
+                    return false;
+                }
+
                 float stripe01;
                 float2 mowerDirLocal;
                 FC26EvalMowingPattern(rootPitchXZ, _PitchWidth, _PitchLength, _StripeCount, _MowingPattern, stripe01, mowerDirLocal);
                 float chalkMask = FC26EvalChalkLineMask(rootPitchXZ, _PitchWidth, _PitchLength, _LineWidth, 0.012) * _ChalkStrength;
 
-                // Sample directional grass fiber swirl in VS so 3D grass blades PHYSICALLY lean in swirling clumps!
                 float2 fiberDirLocal = mowerDirLocal;
                 float clumpSheenMask = 1.0;
                 if (_UseTurfFlowMap > 0.5)
@@ -321,7 +351,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                     FC26EvalFiberSwirlFlow(flow1, flow2, mowerDirLocal, _SwirlGrainWeight, fiberDirLocal, clumpSheenMask);
                 }
 
-                // Sample macro map in VS to slightly shorten worn earthy-yellow patches naturally!
                 float macroSpotShorten = 0.0;
                 if (_UsePitchMacroMap > 0.5)
                 {
@@ -334,17 +363,20 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float refH = max(_MeshReferenceHeight, 0.001);
                 float height01 = saturate((input.positionOS.y - _MeshMinY) / refH);
 
-                // Keep crisp 3D blade definition visible much farther (out to ~26m!) so pulled-back views clearly show tactile grass!
-                float closeDetailFade = (1.0 - smoothstep(8.0, 26.0, dist3D)) * altitudeFade * ringEnvelope;
+                // CRITICAL FIX: NEVER multiply closeDetailFade by ringEnvelope!
+                // Blade rib & root definition stays 100% continuous across Ring 0 -> Ring 1 -> Ring 2!
+                float closeDetailFade = (1.0 - smoothstep(18.0, 38.0, dist3D)) * altitudeFade;
 
                 float perBladeRand = frac(rnd.x * 5.17 + bladeHash * 1.73);
-                float clumpHeightScale = lerp(1.0, lerp(1.0 - _HeightVariance, 1.0 + _HeightVariance, perBladeRand) * bladeLocalHeightMult, 0.78);
-                clumpHeightScale *= lerp(1.0, 0.62, macroSpotShorten);
-                clumpHeightScale *= lerp(1.0, 0.72, chalkMask);
+                float clumpHeightScale = lerp(1.0, lerp(1.0 - _HeightVariance, 1.0 + _HeightVariance, perBladeRand) * bladeLocalHeightMult, 0.75);
+                clumpHeightScale *= lerp(1.0, 0.65, macroSpotShorten);
+                clumpHeightScale *= lerp(1.0, 0.76, chalkMask);
 
-                float targetH = _BladeHeight * clumpHeightScale * ringEnvelope;
+                // Keep height full while active, quick clean tuck only when bladeScaleFactor < 1
+                float heightKeep = smoothstep(0.0, 0.45, bladeScaleFactor);
+                float targetH = _BladeHeight * clumpHeightScale * heightKeep;
                 float widthScale = (_BladeHeight / refH) * _BladeWidthScale * _RingCoverageWidthBoost
-                                 * lerp(0.92, 1.15, perBladeRand) * lerp(1.0, 0.78, chalkMask) * saturate(ringEnvelope * 1.40);
+                                 * lerp(0.92, 1.12, perBladeRand) * lerp(1.0, 0.80, chalkMask) * saturate(bladeScaleFactor * 1.25);
 
                 float3 scaledOS;
                 scaledOS.x = input.positionOS.x * widthScale;
@@ -356,7 +388,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 rotLS.z = scaledOS.x * s + scaledOS.z * c;
                 rotLS.y = scaledOS.y;
 
-                // Physical lean follows BOTH swirling fiber flow AND individual organic blade splay!
+                // Upright, perky stadium grass posture (~10-15 deg subtle natural splay, NOT overly bent!)
                 float bendFactor = height01 * height01;
                 float bladeLeanAngle = patchAngle + bladeHash * 6.2831853;
                 float2 randomLeanDir = float2(cos(bladeLeanAngle), sin(bladeLeanAngle));
@@ -364,7 +396,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 float windPhase = _Time.y * _WindSpeed + dot(rootPitchXZ, float2(0.85, 0.52)) * _WindWaveScale + perBladeRand * 2.4;
                 float windGust = sin(windPhase) * 0.65 + cos(windPhase * 1.73 + 1.2) * 0.35;
-                float2 windOffsetXZ = float2(0.8, 0.6) * (windGust * _WindStrength * bendFactor * ringEnvelope);
+                float2 windOffsetXZ = float2(0.8, 0.6) * (windGust * _WindStrength * bendFactor * heightKeep);
 
                 float3 rootLS = float3(rootPitchXZ.x, 0.0, rootPitchXZ.y);
                 float3 rootWS = mul(_FC26_PitchLocalToWorld, float4(rootLS, 1.0)).xyz;
@@ -375,13 +407,12 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 float3 finalLS = rootLS + rotLS;
                 finalLS.xz += bendOffsetXZ + windOffsetXZ;
-                finalLS.y *= (1.0 - saturate(length(bendOffsetXZ) / max(targetH * 1.8, 1e-4)) * 0.18);
-                finalLS.y *= (1.0 - trampleCompress * 0.80);
+                finalLS.y *= (1.0 - saturate(length(bendOffsetXZ) / max(targetH * 2.2, 1e-4)) * 0.10);
+                finalLS.y *= (1.0 - trampleCompress * 0.78);
 
                 float3 posWS = mul(_FC26_PitchLocalToWorld, float4(finalLS, 1.0)).xyz;
                 posWS.xz += tramplePushWS * height01;
 
-                // Match exact ground swirl normal tilt (0.11) so 3D blades and base pitch respond identically to sun & view!
                 float3 groundUpWS = normalize(mul((float3x3)_FC26_PitchLocalToWorld, float3(fiberDirLocal.x * 0.11, 1.0, fiberDirLocal.y * 0.11)));
                 float3 mowerDirWS3 = mul((float3x3)_FC26_PitchLocalToWorld, float3(mowerDirLocal.x, 0.0, mowerDirLocal.y));
                 float3 fiberDirWS3 = mul((float3x3)_FC26_PitchLocalToWorld, float3(fiberDirLocal.x, 0.0, fiberDirLocal.y));
@@ -457,7 +488,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float mowerGrain = dot(-viewXZ, mowerDirWS);
                 float anisoShift = mowerGrain * _AnisoSheen * 0.22 * (1.0 - abs(V.y) * 0.50);
 
-                // 1. Exact same Mowing Stripe + Stochastic Fine Texture + Full-Pitch Macro Dark/Light/Earthy-Yellow Spots!
                 float2 pitchXZ = input.positionLS.xz;
                 float bandBlend = saturate(stripe01 + anisoShift);
                 half3 baseGreen = lerp(_LushDarkColor.rgb, _LushLightColor.rgb, lerp(0.5 - _StripeContrast, 0.5 + _StripeContrast, bandBlend));
@@ -488,13 +518,12 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                         baseGreen, earthySpotMask, macroLushness);
                 }
 
-                // 2. Dynamic View-Dependent Grass Fiber Color Shift (shifts light & dark as camera rotates!)
                 baseGreen = FC26ApplyViewDependentFiberShift(baseGreen, V, fiberDirWS, clumpSheenMask, _ViewGrainShift, earthySpotMask);
 
-                // 3. Tactile 3D Blade Crevice & Rib Definition (Occlusion-Compensated so upper tips anchor at 1.00x!)
-                float depthAmt = clamp(_RootAOStrength, 0.0, 0.50) * closeFade;
-                float occCompensatedGrad = lerp(1.0 - depthAmt * 0.85, 1.02, smoothstep(0.0, 0.74, height01));
-                float zeroMeanRib = lerp(1.0, 0.90 + 0.20 * (1.0 - abs(uv.x - 0.5) * 2.0), closeFade);
+                // Crisp 3D Blade Crevice & Rib Definition continuous across Ring 0 and Ring 1!
+                float depthAmt = clamp(_RootAOStrength, 0.0, 0.48) * closeFade;
+                float occCompensatedGrad = lerp(1.0 - depthAmt * 0.80, 1.03, smoothstep(0.0, 0.76, height01));
+                float zeroMeanRib = lerp(1.0, 0.89 + 0.22 * (1.0 - abs(uv.x - 0.5) * 2.0), closeFade);
                 float bladeVar = lerp(1.0, lerp(0.91, 1.09, clumpRand), closeFade);
                 baseGreen *= (occCompensatedGrad * zeroMeanRib * bladeVar);
 
@@ -503,7 +532,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                     baseGreen *= customBladeTex.rgb * 1.25;
                 }
 
-                // 4. Chalk paint coating on white lines
                 float chalkCoat = saturate(chalkMask * (1.0 - earthySpotMask * 0.22) * lerp(1.0, smoothstep(0.06, 0.30, height01), closeFade * 0.65));
                 half3 albedo = lerp(baseGreen, _ChalkColor.rgb, chalkCoat);
 
@@ -516,15 +544,14 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 float roughness = lerp(1.0 - _SpecSmoothness, 0.85, max(earthySpotMask, chalkCoat));
 
-                // 5. Shared Unified FC26 Lighting
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
 
-                float ambientAO = lerp(1.0, lerp(0.84, 1.01, smoothstep(0.0, 0.72, height01)), closeFade) * contactAO;
-                half3 sh = max(SampleSH(N), half3(0.24, 0.29, 0.22));
+                float ambientAO = lerp(1.0, lerp(0.86, 1.01, smoothstep(0.0, 0.72, height01)), closeFade) * contactAO;
+                half3 sh = max(SampleSH(N), half3(0.26, 0.31, 0.23));
                 half3 ambient = albedo * sh * ambientAO;
 
-                float bladeSssMask = lerp(0.48, lerp(0.22, 0.50, smoothstep(0.05, 0.75, height01)), closeFade);
+                float bladeSssMask = lerp(0.48, lerp(0.24, 0.50, smoothstep(0.05, 0.75, height01)), closeFade);
                 half3 directLit = FC26ShadeTurfLightUnified(
                     mainLight, N, V, fiberDirWS, albedo, _DryTipTint.rgb,
                     roughness, _SubsurfaceScatter, bladeSssMask, earthySpotMask, chalkCoat);
@@ -547,6 +574,12 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
             ENDHLSL
         }
 
+        // =====================================================================
+        // Soft Translucent Distance-Feathered Grass ShadowCaster Pass:
+        // Uses Interleaved Gradient Noise (IGN) partial transmission + shadow-acne
+        // push-off + smooth radial fade so turning ON Cast Grass Blade Shadows
+        // gives delicate translucent micro-shadows WITHOUT dark circles!
+        // =====================================================================
         Pass
         {
             Name "ShadowCaster"
@@ -605,6 +638,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float  _IsProceduralPatch;
 
                 float  _RootAOStrength;
+                float  _BladeShadowOpacity;
                 float  _SpecSmoothness;
                 float  _AnisoSheen;
                 float  _SwirlGrainWeight;
@@ -629,6 +663,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float  _RingInnerRadius;
                 float  _RingOuterRadius;
                 float  _RingCoverageWidthBoost;
+                float  _IsOuterMostRing;
                 float  _EnableShaderFrustumCull;
                 float  _FrustumMinCos;
             CBUFFER_END
@@ -645,8 +680,8 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
             struct Varyings
             {
-                float4 positionCS : SV_POSITION;
-                float2 uv         : TEXCOORD0;
+                float4 positionCS    : SV_POSITION;
+                float3 uvAndShadowOp : TEXCOORD0; // xy = uv, z = effectiveShadowOpacity
             };
 
             Varyings GrassShadowVert(Attributes input)
@@ -654,7 +689,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 Varyings o = (Varyings)0;
 
                 float3 camPosLS = mul(_FC26_PitchWorldToLocal, float4(_RenderCameraPosWS.xyz, 1.0)).xyz;
-                float altitudeFade = 1.0 - smoothstep(26.0, 54.0, abs(camPosLS.y));
+                float altitudeFade = 1.0 - smoothstep(14.0, 28.0, abs(camPosLS.y));
                 if (altitudeFade <= 0.005)
                 {
                     o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
@@ -674,13 +709,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float jitterScale = (_IsProceduralPatch > 0.5) ? 0.38 : 0.92;
                 float2 cellCenterXZ = (cellIndex + (rnd.xy - 0.5) * jitterScale) * spacing;
 
-                float distXZ = length(cellCenterXZ - camPosLS.xz);
-                if (distXZ > _RingOuterRadius || distXZ < _RingInnerRadius)
-                {
-                    o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
-                    return o;
-                }
-
                 float angle = rnd.z * 6.2831853;
                 float s, c;
                 sincos(angle, s, c);
@@ -694,27 +722,36 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 }
 
                 float2 rootPitchXZ = cellCenterXZ + scatterXZ;
+                float distXZ = length(rootPitchXZ - camPosLS.xz);
                 float halfTotalW = _PitchWidth * 0.5 + _ApronMargin - 0.06;
                 float halfTotalL = _PitchLength * 0.5 + _ApronMargin - 0.06;
-                if (abs(rootPitchXZ.x) > halfTotalW || abs(rootPitchXZ.y) > halfTotalL)
+
+                if (abs(rootPitchXZ.x) > halfTotalW || abs(rootPitchXZ.y) > halfTotalL ||
+                    distXZ > _RingOuterRadius * 0.85 || distXZ < _RingInnerRadius)
                 {
                     o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
                     return o;
                 }
 
-                float outerFade = 1.0 - smoothstep(_RingOuterRadius * 0.66, _RingOuterRadius, distXZ);
-                float innerFadeSpan = max(2.6, (_RingOuterRadius - _RingInnerRadius) * 0.28);
-                float innerFade = (_RingInnerRadius > 0.01) ? smoothstep(_RingInnerRadius, _RingInnerRadius + innerFadeSpan, distXZ) : 1.0;
-                float ringEnvelope = outerFade * innerFade * altitudeFade;
+                // Feather shadow opacity smoothly to 0 well before Ring 0 ends -> ZERO dark shadow circle!
+                float radialShadowFade = 1.0 - smoothstep(_RingOuterRadius * 0.25, _RingOuterRadius * 0.82, distXZ);
+                float shadowOp = _BladeShadowOpacity * radialShadowFade * altitudeFade;
+                if (shadowOp <= 0.02)
+                {
+                    o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
+                    return o;
+                }
 
                 float refH = max(_MeshReferenceHeight, 0.001);
                 float height01 = saturate((input.positionOS.y - _MeshMinY) / refH);
-                float targetH = _BladeHeight * ringEnvelope;
-                float widthScale = (_BladeHeight / refH) * _BladeWidthScale * _RingCoverageWidthBoost * saturate(ringEnvelope * 1.40);
+
+                // Only cast shadow from upper 70% of slender blade core to avoid ground root shadow-acne!
+                float targetH = _BladeHeight;
+                float slenderShadowWidth = (_BladeHeight / refH) * _BladeWidthScale * 0.52;
 
                 float3 rotLS;
-                rotLS.x = (input.positionOS.x * c - input.positionOS.z * s) * widthScale;
-                rotLS.z = (input.positionOS.x * s + input.positionOS.z * c) * widthScale;
+                rotLS.x = (input.positionOS.x * c - input.positionOS.z * s) * slenderShadowWidth;
+                rotLS.z = (input.positionOS.x * s + input.positionOS.z * c) * slenderShadowWidth;
                 rotLS.y = height01 * targetH;
 
                 float3 finalLS = float3(rootPitchXZ.x, 0.0, rootPitchXZ.y) + rotLS;
@@ -727,6 +764,9 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float3 lightDir = _LightDirection;
                 #endif
 
+                // Extra anti-self-acne push along light ray so grass blades don't self-blacken!
+                posWS -= lightDir * 0.022;
+
                 float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, lightDir));
                 #if UNITY_REVERSED_Z
                 posCS.z = min(posCS.z, UNITY_NEAR_CLIP_VALUE);
@@ -735,7 +775,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 #endif
 
                 o.positionCS = posCS;
-                o.uv = input.uv;
+                o.uvAndShadowOp = float3(input.uv, shadowOp);
                 return o;
             }
 
@@ -743,9 +783,14 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
             {
                 if (_UseBladeTexture > 0.5)
                 {
-                    half alpha = SAMPLE_TEXTURE2D(_BladeAlbedoAlphaMap, sampler_BladeAlbedoAlphaMap, input.uv).a;
+                    half alpha = SAMPLE_TEXTURE2D(_BladeAlbedoAlphaMap, sampler_BladeAlbedoAlphaMap, input.uvAndShadowOp.xy).a;
                     clip(alpha - _AlphaCutoff);
                 }
+
+                // Interleaved Gradient Noise (IGN) dithered shadow transmission:
+                // URP Soft Shadow PCF smooths this into a natural, airy ~28% translucent leaf shadow!
+                float ign = frac(52.9829189 * frac(dot(input.positionCS.xy, float2(0.06711056, 0.00583715))));
+                clip(input.uvAndShadowOp.z - ign);
                 return 0;
             }
             ENDHLSL

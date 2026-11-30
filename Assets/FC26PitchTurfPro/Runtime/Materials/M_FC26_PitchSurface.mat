@@ -66,10 +66,10 @@ Material:
     - _NormalScale: 1
     - _PitchLength: 105
     - _PitchWidth: 68
-    - _SpecSmoothness: 0.36
+    - _SpecSmoothness: 0.3
     - _StripeContrast: 0.13
     - _StripeCount: 18
-    - _SubsurfaceScatter: 0.58
+    - _SubsurfaceScatter: 0.48
     - _SwirlGrainWeight: 0.52
     - _UseBaseGrassMap: 1
     - _UseGrassMaskMap: 1

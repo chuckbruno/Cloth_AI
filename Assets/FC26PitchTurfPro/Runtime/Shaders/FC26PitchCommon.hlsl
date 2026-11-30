@@ -447,21 +447,24 @@ half3 FC26ShadeTurfLightUnified(
     float3 H = normalize(L + V);
 
     float wrapNdl = saturate((dot(N, L) + 0.26) / 1.26);
-    float shadow = light.shadowAttenuation * light.distanceAttenuation;
+    // Translucent chlorophyll canopy transmits warm diffused sunlight even inside cast shadows,
+    // preventing harsh black shadow blotches when grass self-shadows or goal shadows fall on turf!
+    float rawShadow = light.shadowAttenuation;
+    float translucentShadow = lerp(0.32, 1.0, rawShadow) * light.distanceAttenuation;
 
-    // Anisotropic grass fiber specular tinted by warm chlorophyll (eliminates pale white/blue glare when looking toward sun!)
+    // Anisotropic grass fiber specular tinted by warm chlorophyll
     float3 fiberAxis = normalize(float3(fiberDirWS.x * 0.48, 0.88, fiberDirWS.y * 0.48));
     float tdh = dot(fiberAxis, H);
     float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
     float specExp = exp2(lerp(2.6, 6.2, 1.0 - roughness));
     float specFactor = pow(sinTH, specExp) * (1.0 - roughness) * 0.12 * (1.0 - earthyMask * 0.65) * (1.0 - chalkMask * 0.75);
-    half3 specCol = lerp(albedo * 2.8, tipTint * 1.15, 0.45) * specFactor;
+    half3 specCol = lerp(albedo * 2.8, tipTint * 1.15, 0.45) * specFactor * rawShadow;
 
     float backView = pow(saturate(dot(V, -L)), 2.6);
     float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - earthyMask * 0.55);
-    half3 sssCol = tipTint * (sss * 0.34);
+    half3 sssCol = tipTint * (sss * 0.34 * lerp(0.25, 1.0, rawShadow));
 
-    return (albedo * wrapNdl + specCol + sssCol) * light.color * shadow;
+    return (albedo * wrapNdl * translucentShadow + (specCol + sssCol) * light.distanceAttenuation) * light.color;
 }
 
 #endif // FC26_PITCH_COMMON_INCLUDED

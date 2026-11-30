@@ -64,22 +64,22 @@ MonoBehaviour:
   castGrassBladeShadows: 0
   bladesPerMicroPatch: 14
   customRingSettings:
-    ring0GridSide: 316
-    ring0CellSpacing: 0.058
-    ring0OuterRadius: 9.1
-    ring0WidthBoost: 1.08
+    ring0GridSide: 336
+    ring0CellSpacing: 0.056
+    ring0OuterRadius: 9.2
+    ring0WidthBoost: 1
     enableRing1: 1
-    ring1GridSide: 368
-    ring1CellSpacing: 0.134
-    ring1InnerRadius: 6.7
-    ring1OuterRadius: 24.6
-    ring1WidthBoost: 1.9
+    ring1GridSide: 416
+    ring1CellSpacing: 0.104
+    ring1InnerRadius: 7
+    ring1OuterRadius: 21.4
+    ring1WidthBoost: 1.34
     enableRing2: 1
-    ring2GridSide: 384
-    ring2CellSpacing: 0.275
-    ring2InnerRadius: 18.6
-    ring2OuterRadius: 52.5
-    ring2WidthBoost: 3.1
+    ring2GridSide: 392
+    ring2CellSpacing: 0.22
+    ring2InnerRadius: 17.8
+    ring2OuterRadius: 42.8
+    ring2WidthBoost: 2.15
     recommendedBladesPerPatch: 14
   pitchLength: 105
   pitchWidth: 68
@@ -104,15 +104,16 @@ MonoBehaviour:
   earthySpotColor: {r: 0.45, g: 0.41, b: 0.15, a: 1}
   chlorophyllTipTint: {r: 0.52, g: 0.64, b: 0.2, a: 1}
   apronSurroundColor: {r: 0.46, g: 0.31, b: 0.27, a: 1}
-  grassBladeHeight: 0.062
-  grassBladeWidthScale: 1.35
-  mowingPhysicalLean: 0.44
-  naturalBladeCurve: 0.32
-  rootAmbientOcclusion: 0.34
-  subsurfaceScattering: 0.58
-  specularSmoothness: 0.36
+  grassBladeHeight: 0.058
+  grassBladeWidthScale: 1.18
+  mowingPhysicalLean: 0.13
+  naturalBladeCurve: 0.11
+  grassBladeShadowOpacity: 0.28
+  rootAmbientOcclusion: 0.3
+  subsurfaceScattering: 0.48
+  specularSmoothness: 0.3
   windSpeed: 1.55
-  windStrength: 0.01
+  windStrength: 0.008
   autoTrackSoccerBalls: 1
   customTrampleTargets: []
   defaultTrampleRadius: 0.12

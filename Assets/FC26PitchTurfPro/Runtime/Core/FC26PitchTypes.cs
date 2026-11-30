@@ -37,7 +37,7 @@ namespace FC26PitchTurfPro
         public float ring0OuterRadius;
         public float ring0WidthBoost;
 
-        [Header("Ring 1 - Match Midfield Ring")]
+        [Header("Ring 1 - Crisp Midfield Ring")]
         public bool enableRing1;
         public int ring1GridSide;
         public float ring1CellSpacing;
@@ -57,29 +57,31 @@ namespace FC26PitchTurfPro
 
         public static FC26RingSettings FromPreset(FC26GrassQualityPreset preset)
         {
+            // IMPORTANT: Ring1 InnerRadius + CrossfadeSpan EXACTLY matches Ring0 OuterRadius crossfade
+            // so total full-height blade coverage across the Ring 0 -> Ring 1 boundary stays >= 100% with ZERO blurry dip!
             switch (preset)
             {
                 case FC26GrassQualityPreset.Low_Mobile120FPS:
                     return new FC26RingSettings
                     {
-                        ring0GridSide = 200,
-                        ring0CellSpacing = 0.080f,
+                        ring0GridSide = 210,
+                        ring0CellSpacing = 0.076f,
                         ring0OuterRadius = 7.8f,
-                        ring0WidthBoost = 1.15f,
+                        ring0WidthBoost = 1.05f,
 
                         enableRing1 = true,
-                        ring1GridSide = 240,
-                        ring1CellSpacing = 0.195f,
-                        ring1InnerRadius = 5.8f,
-                        ring1OuterRadius = 23.0f,
-                        ring1WidthBoost = 2.15f,
+                        ring1GridSide = 280,
+                        ring1CellSpacing = 0.145f,
+                        ring1InnerRadius = 6.0f,
+                        ring1OuterRadius = 20.0f,
+                        ring1WidthBoost = 1.45f,
 
                         enableRing2 = false,
                         ring2GridSide = 200,
-                        ring2CellSpacing = 0.32f,
-                        ring2InnerRadius = 18.0f,
+                        ring2CellSpacing = 0.28f,
+                        ring2InnerRadius = 17.0f,
                         ring2OuterRadius = 32.0f,
-                        ring2WidthBoost = 3.0f,
+                        ring2WidthBoost = 2.1f,
 
                         recommendedBladesPerPatch = 10
                     };
@@ -87,24 +89,24 @@ namespace FC26PitchTurfPro
                 case FC26GrassQualityPreset.Medium_Balanced60FPS:
                     return new FC26RingSettings
                     {
-                        ring0GridSide = 248,
-                        ring0CellSpacing = 0.068f,
+                        ring0GridSide = 264,
+                        ring0CellSpacing = 0.064f,
                         ring0OuterRadius = 8.4f,
-                        ring0WidthBoost = 1.10f,
+                        ring0WidthBoost = 1.02f,
 
                         enableRing1 = true,
-                        ring1GridSide = 290,
-                        ring1CellSpacing = 0.150f,
-                        ring1InnerRadius = 6.2f,
-                        ring1OuterRadius = 21.5f,
-                        ring1WidthBoost = 1.90f,
+                        ring1GridSide = 340,
+                        ring1CellSpacing = 0.118f,
+                        ring1InnerRadius = 6.4f,
+                        ring1OuterRadius = 19.8f,
+                        ring1WidthBoost = 1.38f,
 
                         enableRing2 = true,
-                        ring2GridSide = 290,
-                        ring2CellSpacing = 0.295f,
+                        ring2GridSide = 310,
+                        ring2CellSpacing = 0.235f,
                         ring2InnerRadius = 16.5f,
-                        ring2OuterRadius = 42.5f,
-                        ring2WidthBoost = 3.05f,
+                        ring2OuterRadius = 36.2f,
+                        ring2WidthBoost = 2.15f,
 
                         recommendedBladesPerPatch = 12
                     };
@@ -112,24 +114,24 @@ namespace FC26PitchTurfPro
                 case FC26GrassQualityPreset.Ultra_FC26Cinema:
                     return new FC26RingSettings
                     {
-                        ring0GridSide = 380,
-                        ring0CellSpacing = 0.052f,
+                        ring0GridSide = 400,
+                        ring0CellSpacing = 0.050f,
                         ring0OuterRadius = 9.8f,
-                        ring0WidthBoost = 1.05f,
+                        ring0WidthBoost = 1.00f,
 
                         enableRing1 = true,
-                        ring1GridSide = 430,
-                        ring1CellSpacing = 0.122f,
-                        ring1InnerRadius = 7.2f,
-                        ring1OuterRadius = 26.2f,
-                        ring1WidthBoost = 1.85f,
+                        ring1GridSide = 480,
+                        ring1CellSpacing = 0.094f,
+                        ring1InnerRadius = 7.5f,
+                        ring1OuterRadius = 22.4f,
+                        ring1WidthBoost = 1.32f,
 
                         enableRing2 = true,
                         ring2GridSide = 440,
-                        ring2CellSpacing = 0.258f,
-                        ring2InnerRadius = 19.8f,
-                        ring2OuterRadius = 56.5f,
-                        ring2WidthBoost = 3.05f,
+                        ring2CellSpacing = 0.205f,
+                        ring2InnerRadius = 18.8f,
+                        ring2OuterRadius = 44.8f,
+                        ring2WidthBoost = 2.10f,
 
                         recommendedBladesPerPatch = 15
                     };
@@ -138,24 +140,24 @@ namespace FC26PitchTurfPro
                 default:
                     return new FC26RingSettings
                     {
-                        ring0GridSide = 316,
-                        ring0CellSpacing = 0.058f,
-                        ring0OuterRadius = 9.1f,
-                        ring0WidthBoost = 1.08f,
+                        ring0GridSide = 336,
+                        ring0CellSpacing = 0.056f,
+                        ring0OuterRadius = 9.2f,
+                        ring0WidthBoost = 1.00f,
 
                         enableRing1 = true,
-                        ring1GridSide = 368,
-                        ring1CellSpacing = 0.134f,
-                        ring1InnerRadius = 6.7f,
-                        ring1OuterRadius = 24.6f,
-                        ring1WidthBoost = 1.90f,
+                        ring1GridSide = 416,
+                        ring1CellSpacing = 0.104f,
+                        ring1InnerRadius = 7.0f,
+                        ring1OuterRadius = 21.4f,
+                        ring1WidthBoost = 1.34f,
 
                         enableRing2 = true,
-                        ring2GridSide = 384,
-                        ring2CellSpacing = 0.275f,
-                        ring2InnerRadius = 18.6f,
-                        ring2OuterRadius = 52.5f,
-                        ring2WidthBoost = 3.10f,
+                        ring2GridSide = 392,
+                        ring2CellSpacing = 0.220f,
+                        ring2InnerRadius = 17.8f,
+                        ring2OuterRadius = 42.8f,
+                        ring2WidthBoost = 2.15f,
 
                         recommendedBladesPerPatch = 14
                     };

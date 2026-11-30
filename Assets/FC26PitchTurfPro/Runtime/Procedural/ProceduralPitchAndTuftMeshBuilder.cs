@@ -96,7 +96,7 @@ namespace FC26PitchTurfPro
         /// - uv1 (TEXCOORD1): xy = normalized cell scatter offset in [-0.54, +0.54] (scaled by _RingCellSpacing in VS!),
         ///                    z  = per-blade random hash [0..1], w = per-blade height scale [0.78..1.12]
         /// </summary>
-        public static Mesh BuildGrassTuftMesh(int bladesPerPatch = 14, int segmentsPerBlade = 2, float aspectWidthToHeight = 0.185f)
+        public static Mesh BuildGrassTuftMesh(int bladesPerPatch = 14, int segmentsPerBlade = 2, float aspectWidthToHeight = 0.155f)
         {
             bladesPerPatch = Mathf.Clamp(bladesPerPatch, 3, 22);
             segmentsPerBlade = Mathf.Clamp(segmentsPerBlade, 2, 4);
@@ -129,9 +129,10 @@ namespace FC26PitchTurfPro
                 Vector3 rightDir = new Vector3(cosY, 0f, -sinY);
                 Vector3 forwardDir = new Vector3(sinY, 0f, cosY);
 
-                float bladeHeightVar = Mathf.Lerp(0.80f, 1.12f, ((b * 29 + 7) % 13) / 12f);
-                float outwardArch = Mathf.Lerp(0.18f, 0.38f, bladeHash);
-                float halfBaseWidth = aspectWidthToHeight * 0.5f * Mathf.Lerp(0.88f, 1.15f, bladeHash);
+                float bladeHeightVar = Mathf.Lerp(0.84f, 1.10f, ((b * 29 + 7) % 13) / 12f);
+                // Upright, perky stadium ryegrass: only gentle 5% - 12% natural botanical curve!
+                float outwardArch = Mathf.Lerp(0.05f, 0.12f, bladeHash);
+                float halfBaseWidth = aspectWidthToHeight * 0.5f * Mathf.Lerp(0.90f, 1.12f, bladeHash);
 
                 int baseVert = vertices.Count;
                 for (int s = 0; s <= segmentsPerBlade; s++)

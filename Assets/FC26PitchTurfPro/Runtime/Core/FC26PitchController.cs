@@ -125,24 +125,34 @@ namespace FC26PitchTurfPro
         public Color apronSurroundColor = new Color(0.46f, 0.31f, 0.27f, 1f);
 
         // =====================================================================
-        // 5. Fuller 3D Grass Blade Profile & Wind
+        // 5. Upright 3D Grass Blade Profile & Soft Shadow Opacity
         // =====================================================================
         [Header("5. 3D Grass Blade Physical Profile & Wind")]
         [Range(0.025f, 0.120f)]
-        [Tooltip("3D 草叶高度（默认 0.062m 饱满厚实，拉远依然能清晰看到立体草感）。")]
-        public float grassBladeHeight = 0.062f;
+        [Tooltip("3D 草叶高度（默认 0.058m 挺拔自然）。")]
+        public float grassBladeHeight = 0.058f;
 
         [Range(0.6f, 3.2f)]
-        [Tooltip("3D 草叶宽度倍率（默认 1.35，饱满不细碎）。")]
-        public float grassBladeWidthScale = 1.35f;
+        [Tooltip("3D 草叶宽度倍率。")]
+        public float grassBladeWidthScale = 1.18f;
 
-        [Range(0.0f, 0.8f)] public float mowingPhysicalLean = 0.44f;
-        [Range(0.0f, 0.8f)] public float naturalBladeCurve = 0.32f;
-        [Range(0.0f, 0.60f)] public float rootAmbientOcclusion = 0.34f;
-        [Range(0.0f, 1.4f)] public float subsurfaceScattering = 0.58f;
-        [Range(0.05f, 0.8f)] public float specularSmoothness = 0.36f;
+        [Range(0.0f, 0.8f)]
+        [Tooltip("割草机与流场顺向倾角（默认 0.13 自然微倾，不再过度弯曲）。")]
+        public float mowingPhysicalLean = 0.13f;
+
+        [Range(0.0f, 0.8f)]
+        [Tooltip("单叶自然微弧度（默认 0.11 挺拔修剪草姿）。")]
+        public float naturalBladeCurve = 0.11f;
+
+        [Range(0.05f, 0.80f)]
+        [Tooltip("开启 Cast Grass Blade Shadows 时的草叶半透软阴影浓度（默认 0.28 柔和通透不发黑）。")]
+        public float grassBladeShadowOpacity = 0.28f;
+
+        [Range(0.0f, 0.60f)] public float rootAmbientOcclusion = 0.30f;
+        [Range(0.0f, 1.4f)] public float subsurfaceScattering = 0.48f;
+        [Range(0.05f, 0.8f)] public float specularSmoothness = 0.30f;
         [Range(0.0f, 5.0f)] public float windSpeed = 1.55f;
-        [Range(0.0f, 0.045f)] public float windStrength = 0.010f;
+        [Range(0.0f, 0.045f)] public float windStrength = 0.008f;
 
         // =====================================================================
         // 6. Interactive Ball & Player Trampling
@@ -178,6 +188,7 @@ namespace FC26PitchTurfPro
         private static readonly int PropRingInnerRadius = Shader.PropertyToID("_RingInnerRadius");
         private static readonly int PropRingOuterRadius = Shader.PropertyToID("_RingOuterRadius");
         private static readonly int PropRingWidthBoost = Shader.PropertyToID("_RingCoverageWidthBoost");
+        private static readonly int PropIsOuterMostRing = Shader.PropertyToID("_IsOuterMostRing");
         private static readonly int PropEnableFrustumCull = Shader.PropertyToID("_EnableShaderFrustumCull");
         private static readonly int PropIsProceduralPatch = Shader.PropertyToID("_IsProceduralPatch");
 
@@ -441,7 +452,7 @@ namespace FC26PitchTurfPro
                 if (Application.isPlaying) Destroy(_proceduralPatchMesh);
                 else DestroyImmediate(_proceduralPatchMesh);
             }
-            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.185f);
+            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.155f);
             _builtPatchBladeCount = bladesPerMicroPatch;
         }
 
@@ -519,6 +530,7 @@ namespace FC26PitchTurfPro
                 _ring0GrassMat.SetFloat(PropRingInnerRadius, 0f);
                 _ring0GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(2f, rings.ring0OuterRadius));
                 _ring0GrassMat.SetFloat(PropRingWidthBoost, rings.ring0WidthBoost);
+                _ring0GrassMat.SetFloat(PropIsOuterMostRing, (!rings.enableRing1 && !rings.enableRing2) ? 1f : 0f);
             }
 
             if (_ring1GrassMat != null)
@@ -530,6 +542,7 @@ namespace FC26PitchTurfPro
                 _ring1GrassMat.SetFloat(PropRingInnerRadius, Mathf.Max(0f, rings.ring1InnerRadius));
                 _ring1GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(rings.ring1InnerRadius + 2f, rings.ring1OuterRadius));
                 _ring1GrassMat.SetFloat(PropRingWidthBoost, rings.ring1WidthBoost);
+                _ring1GrassMat.SetFloat(PropIsOuterMostRing, (!rings.enableRing2) ? 1f : 0f);
             }
 
             if (_ring2GrassMat != null)
@@ -541,6 +554,7 @@ namespace FC26PitchTurfPro
                 _ring2GrassMat.SetFloat(PropRingInnerRadius, Mathf.Max(0f, rings.ring2InnerRadius));
                 _ring2GrassMat.SetFloat(PropRingOuterRadius, Mathf.Max(rings.ring2InnerRadius + 2f, rings.ring2OuterRadius));
                 _ring2GrassMat.SetFloat(PropRingWidthBoost, rings.ring2WidthBoost);
+                _ring2GrassMat.SetFloat(PropIsOuterMostRing, 1f);
             }
         }
 
@@ -624,6 +638,7 @@ namespace FC26PitchTurfPro
             mat.SetFloat(PropIsProceduralPatch, isProcedural ? 1f : 0f);
 
             mat.SetFloat("_RootAOStrength", rootAmbientOcclusion);
+            mat.SetFloat("_BladeShadowOpacity", grassBladeShadowOpacity);
             mat.SetFloat("_SpecSmoothness", specularSmoothness);
             mat.SetFloat("_AnisoSheen", anisotropicSheen);
             mat.SetFloat("_SwirlGrainWeight", swirlGrainWeight);

@@ -126,38 +126,39 @@ namespace FC26PitchTurfPro.EditorTools
 
             try
             {
-                // 0. Exact EA Sports FC Broadcast Sideline Camera Match (Goal on right, penalty arc center-left!):
-                RenderSingleShot(cam, outDir, "00_EA_Broadcast_MatchAngle.png",
-                    pitch.transform.TransformPoint(new Vector3(41.5f, 16.5f, 25.5f)),
-                    pitch.transform.TransformPoint(new Vector3(-1.5f, 0.2f, 36.5f)), 31f);
+                // 0. Exact ~42 deg Oblique Downward Ring0->Ring1 & Self-Shadow Test (matches user's screenshot angle!)
+                //    First WITH Cast Grass Blade Shadows = TRUE to verify soft translucent shadows & zero dark circle!
+                bool prevCast = pitch.castGrassBladeShadows;
+                pitch.castGrassBladeShadows = true;
+                pitch.SyncAllMaterialProperties();
+                RenderSingleShot(cam, outDir, "00_Oblique_ShadowsON_RingTransition.png",
+                    pitch.transform.TransformPoint(new Vector3(0.0f, 3.6f, 10.0f)),
+                    pitch.transform.TransformPoint(new Vector3(3.2f, 0.0f, 15.8f)), 45f);
 
-                // 1. Macro Close-Up: Taller fuller 3D blades, ball shadow & natural grass nuance
-                RenderSingleShot(cam, outDir, "01_Macro_BallAndBlades.png",
-                    ballPos + new Vector3(-0.55f, 0.28f, -0.72f),
+                //    Second WITH Cast Grass Blade Shadows = FALSE (default high-FPS mode) at the exact same Ring0->Ring1 angle!
+                pitch.castGrassBladeShadows = false;
+                pitch.SyncAllMaterialProperties();
+                RenderSingleShot(cam, outDir, "01_Oblique_ShadowsOFF_RingTransition.png",
+                    pitch.transform.TransformPoint(new Vector3(0.0f, 3.6f, 10.0f)),
+                    pitch.transform.TransformPoint(new Vector3(3.2f, 0.0f, 15.8f)), 45f);
+                pitch.castGrassBladeShadows = prevCast;
+                pitch.SyncAllMaterialProperties();
+
+                // 2. Macro Close-Up: Upright perky 3D blades, soft translucent ball shadow & crisp detail
+                RenderSingleShot(cam, outDir, "02_Macro_UprightBlades_BallShadow.png",
+                    ballPos + new Vector3(-0.52f, 0.28f, -0.68f),
                     ballPos + new Vector3(0.05f, 0.03f, 0.35f), 42f);
 
-                // 2. Mid-Range Penalty/GoalMouth View: Tactile 3D grass visible across 10m-25m + earthy goalmouth patches!
+                // 3. Low Penalty / GoalMouth View: Crisp continuous blades from 2m through 22m!
                 Vector3 northGoal = pitch.transform.TransformPoint(new Vector3(0f, 0f, halfL));
-                RenderSingleShot(cam, outDir, "02_LowAngle_PenaltyKick.png",
+                RenderSingleShot(cam, outDir, "03_LowAngle_PenaltyKick.png",
                     northGoal + new Vector3(-2.6f, 1.55f, -14.8f),
                     northGoal + new Vector3(0f, 0.75f, 0.5f), 45f);
 
-                // 3 & 4. Camera-Rotation Pair on EXACT SAME Turf Target (0, 0, 18):
-                //        Proves dynamic view-angle grass fiber light/dark color shifting when rotating camera!
-                Vector3 inspectPoint = pitch.transform.TransformPoint(new Vector3(2.0f, 0.0f, 16.0f));
-                RenderSingleShot(cam, outDir, "03_CameraOrbit_ViewA.png",
-                    inspectPoint + new Vector3(-13.0f, 8.2f, -13.0f),
-                    inspectPoint, 44f);
-
-                RenderSingleShot(cam, outDir, "04_CameraOrbit_ViewB_Rotated.png",
-                    inspectPoint + new Vector3(13.0f, 8.2f, 11.5f),
-                    inspectPoint, 44f);
-
-                // 5. Full-Pitch Overhead (Exact match to user's uploaded screenshot angle!):
-                //    Proves ZERO tiling repetition + rich dark-green, light-green & earthy-yellow patches!
-                RenderSingleShot(cam, outDir, "05_FullPitch_Overhead_AntiTile.png",
-                    pitch.transform.TransformPoint(new Vector3(-56.0f, 68.0f, 0.0f)),
-                    pitch.transform.TransformPoint(new Vector3(4.0f, 0.0f, 0.0f)), 52f);
+                // 4. EA Sports FC Broadcast Sideline Camera Match
+                RenderSingleShot(cam, outDir, "04_EA_Broadcast_MatchAngle.png",
+                    pitch.transform.TransformPoint(new Vector3(41.5f, 16.5f, 25.5f)),
+                    pitch.transform.TransformPoint(new Vector3(-1.5f, 0.2f, 36.5f)), 31f);
 
                 File.WriteAllText(Path.Combine(outDir, "capture_done.txt"), DateTime.Now.ToString("O"));
                 Debug.Log("[FC26ScreenshotVerifier] Captured 5 verification screenshots to: " + outDir);
