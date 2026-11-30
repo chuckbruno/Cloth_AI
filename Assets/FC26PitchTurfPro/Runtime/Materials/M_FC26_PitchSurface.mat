@@ -16,6 +16,8 @@ Material:
   - _USEBASEGRASSMAP_ON
   - _USEGRASSMASKMAP_ON
   - _USEGRASSNORMALMAP_ON
+  - _USEPITCHMACROMAP_ON
+  - _USETURFFLOWMAP_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -42,32 +44,49 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _PitchMacroMap:
+        m_Texture: {fileID: 2800000, guid: eeed0283a1bebc442abd10013113cb59, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TurfFlowGrainMap:
+        m_Texture: {fileID: 2800000, guid: a7fac0585047367449a5d23928932f22, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AnisoSheen: 0.44
     - _ApronMargin: 7
     - _ChalkStrength: 0.94
-    - _GroundTiling: 0.74
+    - _EarthyPatchStrength: 0.45
+    - _GroundTiling: 0.72
     - _LineWidth: 0.12
+    - _MacroVariationStrength: 0.52
     - _MicroVelvetScale: 55
     - _MowingPattern: 0
     - _NormalScale: 1
     - _PitchLength: 105
     - _PitchWidth: 68
-    - _SpecSmoothness: 0.34
-    - _StripeContrast: 0.16
+    - _SpecSmoothness: 0.36
+    - _StripeContrast: 0.17
     - _StripeCount: 18
     - _SubsurfaceScatter: 0.58
+    - _SwirlGrainWeight: 0.58
     - _UseBaseGrassMap: 1
     - _UseGrassMaskMap: 1
     - _UseGrassNormalMap: 1
     - _UsePatternMaskMap: 0
+    - _UsePitchMacroMap: 1
+    - _UseTurfFlowMap: 1
+    - _ViewGrainShift: 0.55
     - _WearIntensity: 0.2
     m_Colors:
     - _ApronSurroundColor: {r: 0.089999996, g: 0.20999995, b: 0.10999996, a: 1}
     - _ChalkColor: {r: 0.95, g: 0.97, b: 0.96, a: 1}
+    - _DarkPatchColor: {r: 0.32, g: 0.36, b: 0.28, a: 1}
     - _DryTipTint: {r: 0.34, g: 0.58, b: 0.18, a: 1}
-    - _LushDarkColor: {r: 0.162, g: 0.41, b: 0.108, a: 1}
+    - _EarthySpotColor: {r: 0.36, g: 0.29, b: 0.115, a: 1}
+    - _LightPatchColor: {r: 0.54, g: 0.58, b: 0.34, a: 1}
+    - _LushDarkColor: {r: 0.158, g: 0.4, b: 0.102, a: 1}
     - _LushLightColor: {r: 0.215, g: 0.495, b: 0.142, a: 1}
     - _RootSoilColor: {r: 0.145, g: 0.185, b: 0.088, a: 1}
   m_BuildTextureStacks: []

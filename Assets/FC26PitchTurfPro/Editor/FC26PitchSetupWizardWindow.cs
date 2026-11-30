@@ -249,7 +249,7 @@ namespace FC26PitchTurfPro.EditorTools
                 Mesh savedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
 
                 // Also save a reference 11-blade micro-sod patch mesh asset so users can inspect it or swap their own!
-                Mesh tuftMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(ctrl.bladesPerMicroPatch, 2, 0.21f);
+                Mesh tuftMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(ctrl.bladesPerMicroPatch, 2, 0.185f);
                 string tuftPath = MeshesFolder + "/Mesh_FC26_GrassTuft_3Blades.asset";
                 SaveOrReplaceAsset(tuftMesh, tuftPath);
 

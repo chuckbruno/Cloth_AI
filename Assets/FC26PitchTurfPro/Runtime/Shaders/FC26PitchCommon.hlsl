@@ -2,10 +2,8 @@
 #define FC26_PITCH_COMMON_INCLUDED
 
 // =============================================================================
-// FC26 Pitch Turf Pro - Unified Turf Markings, Dual-Scale Anti-Tile Texture,
-// Mowing Anisotropy & Shared Lighting Library.
-// Sharing the EXACT same albedo + lighting math between FC26PitchSurface.shader
-// and FC26GrassBlades.shader guarantees ZERO concentric ring brightness seams!
+// FC26 Pitch Turf Pro - Unified Anti-Tile Stochastic Sampling, Full-Pitch Macro
+// Dark/Light/Earthy-Yellow Variation, View-Dependent Grass Swirl Grain & BRDF
 // =============================================================================
 
 int _FC26_TrampleCount;
@@ -56,14 +54,147 @@ float FC26Fbm2(float2 p)
     return v;
 }
 
-// Rotates UV by ~34 degrees for dual-scale anti-tiling macro breakup
-float2 FC26RotateUV34(float2 uv)
+float2 FC26RotateUV(float2 uv, float cosA, float sinA)
 {
-    const float c = 0.82903757;
-    const float s = 0.55919290;
-    return float2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+    return float2(uv.x * cosA - uv.y * sinA, uv.x * sinA + uv.y * cosA);
 }
 
+// =============================================================================
+// Triangle-Simplex Stochastic Texture Bombing (Deliot & Heitz / Frostbite style)
+// Completely eliminates periodic tiling grids across 105m x 68m while preserving
+// exact hardware 16x anisotropic mipmap derivatives via SAMPLE_TEXTURE2D_GRAD!
+// =============================================================================
+void FC26GetSimplexStochasticGrid(
+    float2 uv,
+    out float2 uv0, out float2 uv1, out float2 uv2,
+    out float3 weights)
+{
+    // Skew 2D space into equilateral simplex triangles (cell scale ~ 2.2 tiles)
+    float2 gridUV = uv * 0.42;
+    float2 skewUV = float2(gridUV.x + gridUV.y * 0.57735027, gridUV.y * 1.15470054);
+
+    float2 baseId = floor(skewUV);
+    float2 fracUV = frac(skewUV);
+
+    float3 bar = float3(1.0 - fracUV.x - fracUV.y, fracUV.x, fracUV.y);
+    float2 v0, v1, v2;
+    if (bar.x >= 0.0)
+    {
+        v0 = baseId;
+        v1 = baseId + float2(1.0, 0.0);
+        v2 = baseId + float2(0.0, 1.0);
+        weights = bar;
+    }
+    else
+    {
+        v0 = baseId + float2(1.0, 1.0);
+        v1 = baseId + float2(0.0, 1.0);
+        v2 = baseId + float2(1.0, 0.0);
+        weights = float3(-bar.x, 1.0 - bar.y, 1.0 - bar.z);
+    }
+
+    // Sharpen blend weights slightly to preserve crisp blade contrast inside cells
+    weights = pow(max(weights, 0.0001), 2.2);
+    weights /= (weights.x + weights.y + weights.z);
+
+    uv0 = uv + FC26Hash22(v0) * 7.13;
+    uv1 = uv + FC26Hash22(v1) * 7.13;
+    uv2 = uv + FC26Hash22(v2) * 7.13;
+}
+
+half4 FC26SampleStochasticGrad(TEXTURE2D_PARAM(tex, samp), float2 uv, float2 ddxUV, float2 ddyUV)
+{
+    float2 uv0, uv1, uv2;
+    float3 w;
+    FC26GetSimplexStochasticGrid(uv, uv0, uv1, uv2, w);
+
+    half4 s0 = SAMPLE_TEXTURE2D_GRAD(tex, samp, uv0, ddxUV, ddyUV);
+    half4 s1 = SAMPLE_TEXTURE2D_GRAD(tex, samp, uv1, ddxUV, ddyUV);
+    half4 s2 = SAMPLE_TEXTURE2D_GRAD(tex, samp, uv2, ddxUV, ddyUV);
+    return s0 * w.x + s1 * w.y + s2 * w.z;
+}
+
+// Vertex-shader friendly stochastic lookup (explicit LOD 0)
+half4 FC26SampleStochasticLOD0(TEXTURE2D_PARAM(tex, samp), float2 uv)
+{
+    float2 uv0, uv1, uv2;
+    float3 w;
+    FC26GetSimplexStochasticGrid(uv, uv0, uv1, uv2, w);
+
+    half4 s0 = SAMPLE_TEXTURE2D_LOD(tex, samp, uv0, 0);
+    half4 s1 = SAMPLE_TEXTURE2D_LOD(tex, samp, uv1, 0);
+    half4 s2 = SAMPLE_TEXTURE2D_LOD(tex, samp, uv2, 0);
+    return s0 * w.x + s1 * w.y + s2 * w.z;
+}
+
+// =============================================================================
+// Full-Pitch Non-Repeating Macro Variation & Earthy-Yellow Spots Evaluation
+// MacroMap channels:
+//   R = Dark Green (0) <-> Light Green (1)
+//   G = Medium mottled turf density
+//   B = Earthy-Yellow / Dry Thatch / Sandy-Loam Spot Mask [0..1]
+// =============================================================================
+void FC26EvalMacroAndEarthyVariation(
+    float2 pitchXZ,
+    float pitchWidth,
+    float pitchLength,
+    float apronMargin,
+    half3 macroTexSample,
+    half3 detailMacroSample,
+    float macroStrength,
+    float earthyStrength,
+    half3 darkPatchTint,
+    half3 lightPatchTint,
+    half3 earthySpotColor,
+    inout half3 inoutGrassCol,
+    out float outEarthySpotMask,
+    out float outMacroLushness)
+{
+    float greenVar = saturate(macroTexSample.r * 0.62 + macroTexSample.g * 0.26 + detailMacroSample.g * 0.12);
+    outMacroLushness = greenVar;
+
+    // Pure saturated chlorophyll dark-emerald <-> sunlit warm spring-green modulation (ZERO grey desaturation!)
+    half3 multDark = half3(0.76, 0.80, 0.72);
+    half3 multLight = half3(1.24, 1.20, 0.96);
+    half3 greenMult = lerp(multDark, multLight, greenVar);
+    // Allow user custom tint adjustment around default
+    half3 userRatio = lerp(darkPatchTint, lightPatchTint, greenVar) * 2.25;
+    half3 combinedMult = lerp(greenMult, userRatio, 0.35);
+    inoutGrassCol = lerp(inoutGrassCol, inoutGrassCol * combinedMult, saturate(macroStrength));
+
+    // Earthy-yellow / dry thatch spots: warm golden-ochre sandy turf spots
+    float rawSpot = macroTexSample.b * lerp(0.68, 1.32, detailMacroSample.b);
+    float spotMask = saturate((rawSpot - 0.22) * 1.30) * saturate(earthyStrength);
+    outEarthySpotMask = spotMask;
+
+    inoutGrassCol = lerp(inoutGrassCol, earthySpotColor, spotMask * 0.68);
+}
+
+// =============================================================================
+// Multi-Scale Grass Fiber Swirl / Clump Orientation Evaluation
+// Gives the turf authentic view-angle-dependent light/dark texture shifts as
+// you orbit or rotate the camera!
+// =============================================================================
+void FC26EvalFiberSwirlFlow(
+    half3 flowClumpSample,
+    half3 flowBroadSample,
+    float2 mowerDirLocal,
+    float swirlWeight,
+    out float2 outFiberDirLocal,
+    out float  outClumpSheenMask)
+{
+    float2 swirlClump = (flowClumpSample.rg * 2.0 - 1.0);
+    float2 swirlBroad = (flowBroadSample.rg * 2.0 - 1.0);
+    float2 organicSwirl = normalize(swirlClump * 0.62 + swirlBroad * 0.38 + float2(1e-5, 1e-5));
+
+    // Blend organic turf growth/trample swirl with mower roll direction
+    outFiberDirLocal = normalize(lerp(mowerDirLocal, organicSwirl, saturate(swirlWeight)) + float2(1e-5, 1e-5));
+    outClumpSheenMask = lerp(0.55, 1.25, saturate(flowClumpSample.b * 0.65 + flowBroadSample.b * 0.35));
+}
+
+// =============================================================================
+// FIFA Law 1 Markings Signed Distance (meters)
+// =============================================================================
 float FC26DistSegmentAxisX(float2 p, float yVal, float xMin, float xMax)
 {
     float dx = max(max(xMin - p.x, 0.0), p.x - xMax);
@@ -78,9 +209,6 @@ float FC26DistSegmentAxisY(float2 p, float xVal, float yMin, float yMax)
     return sqrt(dx * dx + dy * dy);
 }
 
-// =============================================================================
-// Exact IFAB / FIFA Law 1 Soccer Pitch Markings Signed Distance (meters)
-// =============================================================================
 float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLength, float halfLineW)
 {
     float halfW = pitchWidth * 0.5;
@@ -88,40 +216,31 @@ float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLe
     float2 p = abs(pitchXZ);
 
     float d = 1e5;
-
-    // 1. Touchlines & Goal lines
     d = min(d, FC26DistSegmentAxisY(p, halfW, 0.0, halfL));
     d = min(d, FC26DistSegmentAxisX(p, halfL, 0.0, halfW));
-
-    // 2. Halfway line
     d = min(d, FC26DistSegmentAxisX(p, 0.0, 0.0, halfW));
 
-    // 3. Center circle (R = 9.15m) & Center spot (R = 0.11m filled)
     float centerDist = length(p);
     d = min(d, abs(centerDist - 9.15));
     d = min(d, max(0.0, centerDist - (0.11 - halfLineW)));
 
-    // 4. Penalty Area (40.32m x 16.5m)
     float penHalfW = min(20.16, halfW - 1.0);
     float penDepth = min(16.5, halfL * 0.42);
     float penFrontZ = halfL - penDepth;
     d = min(d, FC26DistSegmentAxisX(p, penFrontZ, 0.0, penHalfW));
     d = min(d, FC26DistSegmentAxisY(p, penHalfW, penFrontZ, halfL));
 
-    // 5. Goal Area / 6-Yard Box (18.32m x 5.5m)
     float sixHalfW = min(9.16, penHalfW * 0.6);
     float sixDepth = min(5.5, penDepth * 0.45);
     float sixFrontZ = halfL - sixDepth;
     d = min(d, FC26DistSegmentAxisX(p, sixFrontZ, 0.0, sixHalfW));
     d = min(d, FC26DistSegmentAxisY(p, sixHalfW, sixFrontZ, halfL));
 
-    // 6. Penalty Spot (11.0m from goal line)
     float penSpotDistFromGoal = min(11.0, penDepth * 0.72);
     float2 penSpot = float2(0.0, halfL - penSpotDistFromGoal);
     float distToSpot = length(p - penSpot);
     d = min(d, max(0.0, distToSpot - (0.11 - halfLineW)));
 
-    // 7. Penalty Arc (R = 9.15m outside penalty area)
     float arcRadius = 9.15;
     float dyBox = penSpot.y - penFrontZ;
     if (arcRadius > dyBox + 0.05)
@@ -133,14 +252,12 @@ float FC26GetPitchLineCenterDist(float2 pitchXZ, float pitchWidth, float pitchLe
         d = min(d, dArc);
     }
 
-    // 8. Corner Arcs (R = 1.0m)
     float2 corner = float2(halfW, halfL);
     float dCorner = (p.x <= halfW && p.y <= halfL)
         ? abs(length(p - corner) - 1.0)
         : 1e5;
     d = min(d, dCorner);
 
-    // 9. Technical 9.15m coaching marks outside boundary
     float nineFifteenMarkX = halfW - 9.15;
     if (nineFifteenMarkX > 0.0)
     {
@@ -159,9 +276,6 @@ float FC26EvalChalkLineMask(float2 pitchXZ, float pitchWidth, float pitchLength,
     return saturate(1.0 - smoothstep(halfLineW - aa, halfLineW + aa, d));
 }
 
-// =============================================================================
-// FC26 Mowing Pattern & Physical Grass Fiber Lean Direction
-// =============================================================================
 void FC26EvalMowingPattern(
     float2 pitchXZ,
     float pitchWidth,
@@ -173,7 +287,7 @@ void FC26EvalMowingPattern(
 {
     float bandsZ = max(2.0, stripeCount);
     float bandWidthZ = pitchLength / bandsZ;
-    float softEdge = 0.12;
+    float softEdge = 0.14;
 
     if (patternMode == 1)
     {
@@ -230,30 +344,6 @@ void FC26EvalMowingPattern(
     }
 }
 
-// =============================================================================
-// Subtle Match-Day Turf Wear (Low-frequency only -> zero distance shimmer!)
-// =============================================================================
-float FC26EvalTurfWear(float2 pitchXZ, float pitchWidth, float pitchLength, float wearIntensity)
-{
-    if (wearIntensity <= 0.001) return 0.0;
-
-    float halfL = pitchLength * 0.5;
-    float2 p = abs(pitchXZ);
-
-    float2 goalMouthDelta = (p - float2(0.0, halfL - 1.25)) / float2(3.8, 2.1);
-    float goalWear = exp(-dot(goalMouthDelta, goalMouthDelta) * 1.5);
-
-    float2 penSpotDelta = (p - float2(0.0, halfL - 11.0)) / float2(1.2, 1.2);
-    float penWear = exp(-dot(penSpotDelta, penSpotDelta) * 1.8) * 0.45;
-
-    // Low-frequency organic modulation ONLY (0.8m+ scale, never sub-pixel!)
-    float n = FC26Fbm2(pitchXZ * 0.65);
-    return saturate((goalWear + penWear) * lerp(0.55, 1.15, n) * wearIntensity);
-}
-
-// =============================================================================
-// Interactive Ball & Player Cleat Trampling + Soft Contact AO
-// =============================================================================
 void FC26EvalTrampling(float3 worldPos, out float2 pushXZ, out float compress01, out float contactAO)
 {
     pushXZ = float2(0.0, 0.0);
@@ -273,44 +363,67 @@ void FC26EvalTrampling(float3 worldPos, out float2 pushXZ, out float compress01,
         float heightGate = 1.0 - saturate(heightAboveGround / (radius * 2.5));
         if (heightGate > 0.001)
         {
-            float influenceR = radius * 1.45;
+            float influenceR = radius * 1.50;
             if (distXZ < influenceR)
             {
                 float t = 1.0 - saturate(distXZ / influenceR);
                 float smoothT = t * t * (3.0 - 2.0 * t) * heightGate;
                 float2 dir = distXZ > 1e-4 ? (deltaXZ / distXZ) : float2(0.0, 1.0);
-                pushXZ += dir * (smoothT * radius * 0.36);
-                compress01 = max(compress01, smoothT * 0.72);
+                pushXZ += dir * (smoothT * radius * 0.42);
+                compress01 = max(compress01, smoothT * 0.74);
             }
 
-            float aoR = radius * 1.85;
+            float aoR = radius * 1.90;
             if (distXZ < aoR)
             {
                 float aoT = 1.0 - saturate(distXZ / aoR);
-                contactAO = min(contactAO, lerp(1.0, 0.58, aoT * aoT * heightGate));
+                contactAO = min(contactAO, lerp(1.0, 0.56, aoT * aoT * heightGate));
             }
         }
     }
 }
 
-// =============================================================================
-// Shared Dual-Scale Anti-Tile Albedo Modulation (Zero Black Spots, Zero Grid!)
-// Normalizes texture sample around its mean so Linear color space NEVER double-darkens!
-// =============================================================================
-half3 FC26ApplyGroundTextureDetail(half3 baseStripeGreen, half3 fineTexLinear, half3 macroTexLinear, float useTex)
+half3 FC26ApplyFineBladeTextureDetail(half3 baseCol, half3 stochasticTexLinear, float useTex)
 {
     if (useTex < 0.5)
-        return baseStripeGreen;
+        return baseCol;
 
-    half3 blendedTex = lerp(fineTexLinear, macroTexLinear, 0.38);
-    float texLuma = max(dot(blendedTex, half3(0.2126, 0.7152, 0.0722)), 0.04);
-    float refLuma = 0.232;
-    // Expressive botanical turf clumping contrast around 1.0 without ever producing dark spots
+    float texLuma = max(dot(stochasticTexLinear, half3(0.2126, 0.7152, 0.0722)), 0.04);
+    float refLuma = 0.236;
     float normalizedRatio = (texLuma / refLuma) - 1.0;
-    float detailGain = clamp(1.0 + normalizedRatio * 1.55, 0.78, 1.22);
-    half3 chromaTint = clamp(blendedTex / max(texLuma, 0.04), 0.75, 1.25);
-    half3 detailed = baseStripeGreen * detailGain;
-    return lerp(detailed, baseStripeGreen * chromaTint * 0.42 * detailGain, 0.20);
+    float detailGain = clamp(1.0 + normalizedRatio * 1.35, 0.82, 1.20);
+    return baseCol * detailGain;
+}
+
+// =============================================================================
+// Shared View-Dependent Fiber Color Shift (Camera Orbit/Yaw Anisotropic Grain!)
+// When rotating the camera, grass clumps tilted WITH the view ray brighten with
+// silvery chlorophyll sheen, while clumps tilted AGAINST the view ray deepen!
+// =============================================================================
+half3 FC26ApplyViewDependentFiberShift(
+    half3 baseCol,
+    float3 V,
+    float2 fiberDirWS,
+    float clumpSheenMask,
+    float viewShiftStrength,
+    float earthyMask)
+{
+    float2 viewXZ = normalize(V.xz + float2(1e-5, 1e-5));
+    float angleGate = 1.0 - pow(saturate(abs(V.y)), 2.4) * 0.55;
+    float grainAlign = dot(-viewXZ, fiberDirWS); // [-1 .. +1] as camera rotates 360 deg!
+
+    float shift = grainAlign * viewShiftStrength * clumpSheenMask * angleGate * (1.0 - earthyMask * 0.65);
+
+    // STRICTLY MULTIPLICATIVE saturated chlorophyll shift (ZERO additive grey milkiness!):
+    // Looking with bent grass grain -> warm sunlit golden-emerald sheen;
+    // Looking against grass grain  -> deep rich velvety dark emerald!
+    half3 warmSunlitGreen = baseCol * half3(1.28, 1.24, 1.02);
+    half3 deepVelvetGreen = baseCol * half3(0.74, 0.79, 0.72);
+
+    if (shift >= 0.0)
+        return lerp(baseCol, warmSunlitGreen, saturate(shift * 0.85));
+    else
+        return lerp(baseCol, deepVelvetGreen, saturate(-shift * 0.85));
 }
 
 // =============================================================================
@@ -320,13 +433,13 @@ half3 FC26ShadeTurfLightUnified(
     Light light,
     float3 N,
     float3 V,
-    float2 mowerDirWS,
+    float2 fiberDirWS,
     half3 albedo,
     half3 tipTint,
     float roughness,
     float sssStrength,
     float sssMask,
-    float wear,
+    float earthyMask,
     float chalkMask)
 {
     float3 L = normalize(light.direction);
@@ -335,17 +448,16 @@ half3 FC26ShadeTurfLightUnified(
     float wrapNdl = saturate((dot(N, L) + 0.26) / 1.26);
     float shadow = light.shadowAttenuation * light.distanceAttenuation;
 
-    // Anisotropic mowed grass fiber highlight
-    float3 fiberAxis = normalize(float3(mowerDirWS.x * 0.40, 0.92, mowerDirWS.y * 0.40));
+    // Anisotropic grass fiber specular driven by local swirl + mower orientation!
+    float3 fiberAxis = normalize(float3(fiberDirWS.x * 0.52, 0.85, fiberDirWS.y * 0.52));
     float tdh = dot(fiberAxis, H);
     float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
-    float specExp = exp2(lerp(3.0, 7.0, 1.0 - roughness));
-    float spec = pow(sinTH, specExp) * (1.0 - roughness) * 0.16 * (1.0 - wear * 0.6) * (1.0 - chalkMask * 0.7);
+    float specExp = exp2(lerp(2.8, 6.8, 1.0 - roughness));
+    float spec = pow(sinTH, specExp) * (1.0 - roughness) * 0.20 * (1.0 - earthyMask * 0.65) * (1.0 - chalkMask * 0.75);
 
-    // Warm chlorophyll backlit translucency (strictly gated by shadow!)
-    float backView = pow(saturate(dot(V, -L)), 2.8);
-    float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - wear * 0.5);
-    half3 sssCol = tipTint * (sss * 0.38);
+    float backView = pow(saturate(dot(V, -L)), 2.6);
+    float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - earthyMask * 0.55);
+    half3 sssCol = tipTint * (sss * 0.40);
 
     return (albedo * wrapNdl + spec + sssCol) * light.color * shadow;
 }

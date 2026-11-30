@@ -28,7 +28,9 @@ namespace FC26PitchTurfPro.EditorTools
                 importer.textureType = TextureImporterType.NormalMap;
             }
             else if (assetPath.IndexOf("Mask", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     assetPath.IndexOf("Pattern", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                     assetPath.IndexOf("Pattern", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     assetPath.IndexOf("MacroMap", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     assetPath.IndexOf("FlowGrain", System.StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 importer.textureType = TextureImporterType.Default;
                 importer.sRGBTexture = false;

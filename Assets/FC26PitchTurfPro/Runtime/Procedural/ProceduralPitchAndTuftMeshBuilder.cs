@@ -96,7 +96,7 @@ namespace FC26PitchTurfPro
         /// - uv1 (TEXCOORD1): xy = normalized cell scatter offset in [-0.54, +0.54] (scaled by _RingCellSpacing in VS!),
         ///                    z  = per-blade random hash [0..1], w = per-blade height scale [0.78..1.12]
         /// </summary>
-        public static Mesh BuildGrassTuftMesh(int bladesPerPatch = 14, int segmentsPerBlade = 2, float aspectWidthToHeight = 0.135f)
+        public static Mesh BuildGrassTuftMesh(int bladesPerPatch = 14, int segmentsPerBlade = 2, float aspectWidthToHeight = 0.185f)
         {
             bladesPerPatch = Mathf.Clamp(bladesPerPatch, 3, 22);
             segmentsPerBlade = Mathf.Clamp(segmentsPerBlade, 2, 4);
@@ -137,8 +137,8 @@ namespace FC26PitchTurfPro
                 for (int s = 0; s <= segmentsPerBlade; s++)
                 {
                     float t = (float)s / segmentsPerBlade;
-                    // Sleek mowed ryegrass taper: natural fine leaf tapering to ~28% clean cut tip
-                    float widthFactor = Mathf.Lerp(1.0f, 0.28f, t * t * 0.65f + t * 0.35f);
+                    // Fuller mowed stadium ryegrass blade: clearly visible tactile leaf tapering to ~38% cut tip
+                    float widthFactor = Mathf.Lerp(1.0f, 0.38f, t * t * 0.65f + t * 0.35f);
                     float y = t;
                     float archForward = outwardArch * (t * t);
 

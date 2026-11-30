@@ -126,31 +126,33 @@ namespace FC26PitchTurfPro.EditorTools
 
             try
             {
-                // 1. Macro Close-Up: 3D blades, ball contact shadow, penalty spot chalk paint & cast shadow
+                // 1. Macro Close-Up: Taller fuller 3D blades, ball shadow & natural grass nuance
                 RenderSingleShot(cam, outDir, "01_Macro_BallAndBlades.png",
-                    ballPos + new Vector3(-0.48f, 0.22f, -0.62f),
-                    ballPos + new Vector3(0.05f, 0.02f, 0.35f), 42f);
+                    ballPos + new Vector3(-0.55f, 0.28f, -0.72f),
+                    ballPos + new Vector3(0.05f, 0.03f, 0.35f), 42f);
 
-                // 2. Low Penalty / Free-Kick View: Near -> Mid -> Far transition + Goal & Net shadows
+                // 2. Mid-Range Penalty/GoalMouth View: Tactile 3D grass visible across 10m-25m + earthy goalmouth patches!
                 Vector3 northGoal = pitch.transform.TransformPoint(new Vector3(0f, 0f, halfL));
                 RenderSingleShot(cam, outDir, "02_LowAngle_PenaltyKick.png",
-                    northGoal + new Vector3(-2.4f, 1.35f, -14.5f),
-                    northGoal + new Vector3(0f, 0.85f, 0.5f), 45f);
+                    northGoal + new Vector3(-2.6f, 1.55f, -14.8f),
+                    northGoal + new Vector3(0f, 0.75f, 0.5f), 45f);
 
-                // 3. Mid-Low 5.8m Oblique View (All 3 Rings Active!): Harsh test for Ring 0 -> Ring 1 -> Ring 2 invisibility!
-                RenderSingleShot(cam, outDir, "03_MidHeight_6m_RingCheck.png",
-                    pitch.transform.TransformPoint(new Vector3(-8.5f, 5.8f, 18.0f)),
-                    pitch.transform.TransformPoint(new Vector3(1.5f, 0.0f, 40.0f)), 48f);
+                // 3 & 4. Camera-Rotation Pair on EXACT SAME Turf Target (0, 0, 18):
+                //        Proves dynamic view-angle grass fiber light/dark color shifting when rotating camera!
+                Vector3 inspectPoint = pitch.transform.TransformPoint(new Vector3(2.0f, 0.0f, 16.0f));
+                RenderSingleShot(cam, outDir, "03_CameraOrbit_ViewA.png",
+                    inspectPoint + new Vector3(-13.0f, 8.2f, -13.0f),
+                    inspectPoint, 44f);
 
-                // 4. High TV Broadcast 14m View (Transition Altitude!): Tests smooth camera altitude ring fade & turf grain!
-                RenderSingleShot(cam, outDir, "04_HighBroadcast_14m_RingCheck.png",
-                    pitch.transform.TransformPoint(new Vector3(0f, 14.5f, -34.0f)),
-                    pitch.transform.TransformPoint(new Vector3(0f, 0f, 6.0f)), 46f);
+                RenderSingleShot(cam, outDir, "04_CameraOrbit_ViewB_Rotated.png",
+                    inspectPoint + new Vector3(13.0f, 8.2f, 11.5f),
+                    inspectPoint, 44f);
 
-                // 5. High Stadium Bird's-Eye 48m View: Tests dual-scale tiling, 18 mowing stripes & crisp FIFA markings
-                RenderSingleShot(cam, outDir, "05_BirdEye_48m_Overview.png",
-                    pitch.transform.TransformPoint(new Vector3(-28.0f, 48.0f, -42.0f)),
-                    pitch.transform.TransformPoint(new Vector3(0f, 0f, 4.0f)), 50f);
+                // 5. Full-Pitch Overhead (Exact match to user's uploaded screenshot angle!):
+                //    Proves ZERO tiling repetition + rich dark-green, light-green & earthy-yellow patches!
+                RenderSingleShot(cam, outDir, "05_FullPitch_Overhead_AntiTile.png",
+                    pitch.transform.TransformPoint(new Vector3(-56.0f, 68.0f, 0.0f)),
+                    pitch.transform.TransformPoint(new Vector3(4.0f, 0.0f, 0.0f)), 52f);
 
                 File.WriteAllText(Path.Combine(outDir, "capture_done.txt"), DateTime.Now.ToString("O"));
                 Debug.Log("[FC26ScreenshotVerifier] Captured 5 verification screenshots to: " + outDir);

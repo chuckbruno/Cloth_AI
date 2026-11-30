@@ -7,10 +7,9 @@ namespace FC26PitchTurfPro
 {
     /// <summary>
     /// Master controller for an EA Sports FC 26 style FIFA 11v11 Soccer Pitch & Hybrid 3D Grass System.
-    /// - Builds and manages the standard 105m x 68m FIFA pitch ground + physics collider + chalk lines.
-    /// - Renders 3-Ring GPU-instanced, world-grid-snapped, frustum-culled Micro-Sod 3D grass patches
-    ///   around active cameras with Coverage-Preserving Width Boost (zero bare gaps, zero CPU GC, 2-3 DrawCalls).
-    /// - Provides ready-to-use Inspector slots for custom grass meshes and custom PBR grass textures.
+    /// - Stochastic Anti-Tiling + Full-Pitch Macro Dark/Light/Earthy-Yellow Variation Map.
+    /// - Multi-Scale Grass Fiber Swirl Flow Map producing authentic view-angle color shifts when rotating camera.
+    /// - 3-Ring GPU-Instanced Fuller 3D Grass Blades with zero CPU GC and full URP shadow receiving.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -21,170 +20,137 @@ namespace FC26PitchTurfPro
         public const string GrassBladeShaderName = "FC26PitchTurfPro/FC26GrassBlades";
 
         // =====================================================================
-        // 1. Custom Asset Slots (预留草模型与贴图槽位 — 留空自动使用高精度散点草皮块)
+        // 1. Custom Asset & Texture Slots (预留草模型与贴图槽位)
         // =====================================================================
-        [Header("1. Custom Grass Model & Texture Slots (Optional)")]
-        [Tooltip("留空自动使用内置FC26散点式多叶草皮块模型；也可拖入你自己的草叶/草簇 Mesh (.fbx)。")]
+        [Header("1. Grass Model & Turf Texture Slots")]
+        [Tooltip("留空自动使用内置FC26多叶草皮块模型；也可拖入你自己的草叶/草簇 Mesh (.fbx)。")]
         public Mesh customGrassBladeMesh;
 
-        [Tooltip("草叶颜色与透明通道贴图 (RGB=颜色, A=Alpha裁剪)。留空则使用程序化叶脉着色。")]
+        [Tooltip("草叶颜色与透明通道贴图 (RGB=颜色, A=Alpha裁剪)。留空使用内置着色。")]
         public Texture2D customGrassBladeAlbedoAlpha;
 
         [Range(0.05f, 0.9f)]
-        [Tooltip("使用自定义草叶贴图时的 Alpha 裁剪阈值。")]
         public float customBladeAlphaCutoff = 0.35f;
 
         [Tooltip("可选：自定义草叶法线贴图。")]
         public Texture2D customGrassBladeNormal;
 
-        [Tooltip("可选：球场基底草皮颜色贴图 (Tileable)。留空则使用程序化视差草根细节。")]
+        [Tooltip("球场细部草叶贴图（内置随机重心反平铺采样，拉远完全不重复）。")]
         public Texture2D customGroundAlbedo;
 
-        [Tooltip("可选：球场基底草皮法线贴图 (Tileable)。")]
+        [Tooltip("球场细部草皮法线贴图。")]
         public Texture2D customGroundNormal;
 
-        [Tooltip("可选：球场基底 Roughness(R) / AO(G) 贴图。")]
+        [Tooltip("球场细部 Roughness(R) / AO(G) 贴图。")]
         public Texture2D customGroundMaskAO;
+
+        [Tooltip("全场非重复宏观噪声贴图：R/G 控制深绿与浅绿自然斑块，B 控制土黄色斑点分布。")]
+        public Texture2D customPitchMacroMap;
+
+        [Tooltip("草叶朝向流场贴图：不同区域草叶朝向各异，旋转相机时草地纹理会产生真实深浅光影流动。")]
+        public Texture2D customTurfFlowGrainMap;
 
         [Tooltip("可选：自定义球场徽章或割草图案遮罩 (R通道)。")]
         public Texture2D customPatternMask;
 
         [Range(0.2f, 5.0f)]
-        public float customGroundTiling = 0.74f;
+        public float customGroundTiling = 0.72f;
 
         // =====================================================================
         // 2. Performance & 3-Ring LOD Density (性能档位与浓密度倍率)
         // =====================================================================
         [Header("2. Performance & Grass Carpet Density")]
-        [Tooltip("兼顾帧率与浓密度的三环预设：High_FC26Match 约3700叶/m²，Ultra 约6500叶/m²。")]
         public FC26GrassQualityPreset qualityPreset = FC26GrassQualityPreset.High_FC26Match;
 
         [Range(0.5f, 2.2f)]
-        [Tooltip("草地整体浓密度倍率（保持可视距离不变，直接加密每平米草叶数量，默认 1.15 倍已非常浓密）。")]
+        [Tooltip("草地整体浓密度倍率（保持可视距离不变，直接加密每平米草叶数量）。")]
         public float grassDensityMultiplier = 1.15f;
 
-        [Tooltip("是否启用 3D 立体草叶渲染。")]
         public bool enable3DGrassBlades = true;
-
-        [Tooltip("GPU 顶点着色器视锥裁剪（强烈建议开启，剔除镜头外 >65% 草叶，大幅提升帧率）。")]
         public bool enableGpuFrustumCulling = true;
-
-        [Tooltip("是否让超近景草叶自身投射阴影（默认关闭以保持极高帧率；草叶始终会【接收】球门/足球/球员投射的软阴影！）。")]
         public bool castGrassBladeShadows = false;
 
-        [Range(6, 18)]
-        [Tooltip("内置单个散点草皮块包含的草叶数量（推荐 13~15 片纤细草叶/块，浓密细腻不露底）。")]
+        [Range(6, 20)]
         public int bladesPerMicroPatch = 14;
 
-        [Tooltip("当 Quality Preset 设为 Custom 时生效的自定义三环密度参数。")]
         public FC26RingSettings customRingSettings = FC26RingSettings.FromPreset(FC26GrassQualityPreset.High_FC26Match);
 
         // =====================================================================
-        // 3. FIFA Regulation Pitch Dimensions & Chalk Markings (国际足联标准尺寸)
+        // 3. FIFA Regulation Pitch Dimensions & Chalk Markings
         // =====================================================================
         [Header("3. FIFA Standard Pitch Dimensions (Meters)")]
-        [Tooltip("FIFA 11人制标准球场长度：105米 (沿 Z 轴)。")]
-        [Range(40f, 120f)]
-        public float pitchLength = 105.0f;
-
-        [Tooltip("FIFA 11人制标准球场宽度：68米 (沿 X 轴)。")]
-        [Range(25f, 90f)]
-        public float pitchWidth = 68.0f;
-
-        [Tooltip("边线与底线外的缓冲区真草宽度（米）。")]
-        [Range(2.0f, 15.0f)]
-        public float apronMargin = 7.0f;
-
-        [Tooltip("草皮外圈体育场技术边缘宽度（米）。")]
-        [Range(0.0f, 12.0f)]
-        public float outerSurroundBorder = 4.0f;
-
-        [Tooltip("国际足联标准白线宽度：0.12米 (12厘米)。")]
-        [Range(0.08f, 0.20f)]
-        public float chalkLineWidth = 0.12f;
-
-        [Range(0.0f, 1.0f)]
-        public float chalkStrength = 0.94f;
-
+        [Range(40f, 120f)] public float pitchLength = 105.0f;
+        [Range(25f, 90f)]  public float pitchWidth = 68.0f;
+        [Range(2.0f, 15.0f)] public float apronMargin = 7.0f;
+        [Range(0.0f, 12.0f)] public float outerSurroundBorder = 4.0f;
+        [Range(0.08f, 0.20f)] public float chalkLineWidth = 0.12f;
+        [Range(0.0f, 1.0f)] public float chalkStrength = 0.94f;
         public Color chalkColor = new Color(0.95f, 0.97f, 0.96f, 1f);
 
         // =====================================================================
-        // 4. FC26 Turf Aesthetics, Mowing Stripes & Shading (FC26视觉风格与阴影质感)
+        // 4. Multi-Tone Grass, Earthy-Yellow Patches & View-Angle Fiber Shift
         // =====================================================================
-        [Header("4. FC26 Mowing Stripes & Realistic Grass Shading")]
+        [Header("4. Macro Dark/Light Green, Earthy Spots & View-Angle Grain")]
         public FC26TurfColorTheme colorTheme = FC26TurfColorTheme.FC26_EuropeanDaylight;
-
         public FC26MowingPattern mowingPattern = FC26MowingPattern.ClassicTransverseStripes;
 
-        [Range(6, 30)]
-        [Tooltip("全场横向割草条纹数量（标准 FIFA/FC26 球场为 18 道）。")]
-        public int mowingStripeCount = 18;
-
-        [Range(0.0f, 0.40f)]
-        [Tooltip("阴阳割草条纹明暗对比度。")]
-        public float stripeContrast = 0.16f;
+        [Range(6, 30)] public int mowingStripeCount = 18;
+        [Range(0.0f, 0.40f)] public float stripeContrast = 0.17f;
 
         [Range(0.0f, 1.0f)]
-        [Tooltip("各向异性草丝光泽强度（随镜头角度与阳光方向真实变化的草皮丝绒高光）。")]
+        [Tooltip("全场深绿与浅绿自然斑块变化强度（消除单调平铺感）。")]
+        public float macroVariationStrength = 0.52f;
+
+        [Range(0.0f, 1.0f)]
+        [Tooltip("土黄色枯草/踩踏草斑强度（球门区、中圈及全场自然散布的土黄细节）。")]
+        public float earthyPatchStrength = 0.45f;
+
+        [Range(0.0f, 1.0f)]
+        [Tooltip("不同簇草叶随机朝向旋涡权重。")]
+        public float swirlGrainWeight = 0.58f;
+
+        [Range(0.0f, 1.0f)]
+        [Tooltip("相机旋转时的草丝深浅变化强度（模拟草叶朝向不同引起的顺逆光深浅流动感！）。")]
+        public float viewAngleGrainShift = 0.55f;
+
+        [Range(0.0f, 1.0f)]
         public float anisotropicSheen = 0.44f;
 
         public Color lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
-        public Color lushDarkGreen = new Color(0.162f, 0.410f, 0.108f, 1f);
-        public Color rootSoilColor = new Color(0.145f, 0.185f, 0.088f, 1f);
+        public Color lushDarkGreen = new Color(0.158f, 0.400f, 0.102f, 1f);
+        public Color darkPatchTint = new Color(0.32f, 0.36f, 0.28f, 1f);
+        public Color lightPatchTint = new Color(0.54f, 0.58f, 0.34f, 1f);
+        public Color earthySpotColor = new Color(0.36f, 0.29f, 0.115f, 1f);
         public Color chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
 
+        // =====================================================================
+        // 5. Fuller 3D Grass Blade Profile & Wind
+        // =====================================================================
         [Header("5. 3D Grass Blade Physical Profile & Wind")]
-        [Range(0.020f, 0.090f)]
-        [Tooltip("球场修剪草叶高度（默认 0.039m 呈现厚实绿茵绒毯感）。")]
-        public float bladeHeight = 0.039f;
+        [Range(0.025f, 0.120f)]
+        [Tooltip("3D 草叶高度（默认 0.062m 饱满厚实，拉远依然能清晰看到立体草感）。")]
+        public float grassBladeHeight = 0.062f;
 
-        [Range(0.6f, 3.0f)]
-        [Tooltip("草叶宽度倍率（调高可进一步增加叶片遮盖浓密度）。")]
-        public float bladeWidthMultiplier = 1.25f;
+        [Range(0.6f, 3.2f)]
+        [Tooltip("3D 草叶宽度倍率（默认 1.35，饱满不细碎）。")]
+        public float grassBladeWidthScale = 1.35f;
 
-        [Range(0.0f, 0.7f)]
-        public float mowingPhysicalLean = 0.36f;
-
-        [Range(0.0f, 0.7f)]
-        public float naturalBladeCurve = 0.28f;
-
-        [Range(0.0f, 0.50f)]
-        [Tooltip("近景草叶根尖对比度（零均值平衡设计：近看立体分明，远看自动归零不发黑、不闪烁）。")]
-        public float rootAmbientOcclusion = 0.22f;
-
-        [Range(0.0f, 1.4f)]
-        [Tooltip("逆光叶绿素次表面透光强度 (Subsurface Scattering)。")]
-        public float subsurfaceScattering = 0.58f;
-
-        [Range(0.05f, 0.8f)]
-        public float specularSmoothness = 0.34f;
-
-        [Range(0.0f, 1.0f)]
-        [Tooltip("球门区与点球点的真实踩踏磨损强度。")]
-        public float matchWearIntensity = 0.20f;
-
-        [Range(0.0f, 5.0f)]
-        public float windSpeed = 1.55f;
-
-        [Range(0.0f, 0.035f)]
-        public float windStrength = 0.007f;
+        [Range(0.0f, 0.8f)] public float mowingPhysicalLean = 0.44f;
+        [Range(0.0f, 0.8f)] public float naturalBladeCurve = 0.32f;
+        [Range(0.0f, 0.60f)] public float rootAmbientOcclusion = 0.34f;
+        [Range(0.0f, 1.4f)] public float subsurfaceScattering = 0.58f;
+        [Range(0.05f, 0.8f)] public float specularSmoothness = 0.36f;
+        [Range(0.0f, 5.0f)] public float windSpeed = 1.55f;
+        [Range(0.0f, 0.045f)] public float windStrength = 0.010f;
 
         // =====================================================================
-        // 6. Interactive Ball & Player Trampling (足球/球员压草与接触阴影)
+        // 6. Interactive Ball & Player Trampling
         // =====================================================================
         [Header("6. Interactive Ball / Player Grass Trampling")]
-        [Tooltip("自动追踪场景中的足球 (Rigidbody / SphereCollider)，让足球底部压弯草叶并产生真实接触阴影。")]
         public bool autoTrackSoccerBalls = true;
-
-        [Tooltip("可手动指定需要压草的足球或球员脚部 Transform（最多同时生效 8 个）。")]
         public List<Transform> customTrampleTargets = new List<Transform>();
+        [Range(0.06f, 0.45f)] public float defaultTrampleRadius = 0.12f;
 
-        [Range(0.06f, 0.45f)]
-        public float defaultTrampleRadius = 0.12f;
-
-        // =====================================================================
-        // Serialized / Cached References
-        // =====================================================================
         [SerializeField, HideInInspector] private Material sharedGroundMaterial;
         [SerializeField, HideInInspector] private Mesh generatedGroundMesh;
         [SerializeField, HideInInspector] private PhysicMaterial sharedTurfPhysicMaterial;
@@ -198,7 +164,6 @@ namespace FC26PitchTurfPro
         private readonly List<SphereCollider> _autoBallsCache = new List<SphereCollider>(4);
         private float _nextAutoBallScanTime;
 
-        // Shader Property IDs
         private static readonly int PropPitchWorldToLocal = Shader.PropertyToID("_FC26_PitchWorldToLocal");
         private static readonly int PropPitchLocalToWorld = Shader.PropertyToID("_FC26_PitchLocalToWorld");
         private static readonly int PropTrampleCount = Shader.PropertyToID("_FC26_TrampleCount");
@@ -284,6 +249,10 @@ namespace FC26PitchTurfPro
                 customGroundNormal = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfNormal.png");
             if (customGroundMaskAO == null)
                 customGroundMaskAO = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfMaskAO.png");
+            if (customPitchMacroMap == null)
+                customPitchMacroMap = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_PitchMacroMap.png");
+            if (customTurfFlowGrainMap == null)
+                customTurfFlowGrainMap = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(texRoot + "T_FC26_TurfFlowGrain.png");
 #endif
         }
 
@@ -307,6 +276,7 @@ namespace FC26PitchTurfPro
 
         private void OnValidate()
         {
+            TryAutoBindDefaultTurfTextures();
             ApplyColorThemeIfPreset();
             if (_builtPatchBladeCount != bladesPerMicroPatch)
             {
@@ -326,22 +296,28 @@ namespace FC26PitchTurfPro
             {
                 case FC26TurfColorTheme.FC26_EuropeanDaylight:
                     lushLightGreen = new Color(0.215f, 0.495f, 0.142f, 1f);
-                    lushDarkGreen = new Color(0.162f, 0.410f, 0.108f, 1f);
-                    rootSoilColor = new Color(0.145f, 0.185f, 0.088f, 1f);
+                    lushDarkGreen = new Color(0.158f, 0.400f, 0.102f, 1f);
+                    darkPatchTint = new Color(0.32f, 0.36f, 0.28f, 1f);
+                    lightPatchTint = new Color(0.54f, 0.58f, 0.34f, 1f);
+                    earthySpotColor = new Color(0.36f, 0.29f, 0.115f, 1f);
                     chlorophyllTipTint = new Color(0.34f, 0.58f, 0.18f, 1f);
                     break;
 
                 case FC26TurfColorTheme.FC26_NightFloodlight:
                     lushLightGreen = new Color(0.175f, 0.465f, 0.155f, 1f);
-                    lushDarkGreen = new Color(0.128f, 0.375f, 0.118f, 1f);
-                    rootSoilColor = new Color(0.115f, 0.165f, 0.082f, 1f);
+                    lushDarkGreen = new Color(0.125f, 0.370f, 0.115f, 1f);
+                    darkPatchTint = new Color(0.28f, 0.35f, 0.28f, 1f);
+                    lightPatchTint = new Color(0.52f, 0.56f, 0.45f, 1f);
+                    earthySpotColor = new Color(0.30f, 0.27f, 0.13f, 1f);
                     chlorophyllTipTint = new Color(0.29f, 0.55f, 0.20f, 1f);
                     break;
 
                 case FC26TurfColorTheme.WembleyAutumnLush:
                     lushLightGreen = new Color(0.235f, 0.475f, 0.135f, 1f);
-                    lushDarkGreen = new Color(0.178f, 0.390f, 0.102f, 1f);
-                    rootSoilColor = new Color(0.155f, 0.180f, 0.082f, 1f);
+                    lushDarkGreen = new Color(0.175f, 0.385f, 0.100f, 1f);
+                    darkPatchTint = new Color(0.31f, 0.35f, 0.25f, 1f);
+                    lightPatchTint = new Color(0.57f, 0.56f, 0.41f, 1f);
+                    earthySpotColor = new Color(0.38f, 0.31f, 0.14f, 1f);
                     chlorophyllTipTint = new Color(0.37f, 0.55f, 0.17f, 1f);
                     break;
             }
@@ -464,7 +440,7 @@ namespace FC26PitchTurfPro
                 if (Application.isPlaying) Destroy(_proceduralPatchMesh);
                 else DestroyImmediate(_proceduralPatchMesh);
             }
-            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.135f);
+            _proceduralPatchMesh = ProceduralPitchAndTuftMeshBuilder.BuildGrassTuftMesh(bladesPerMicroPatch, 2, 0.185f);
             _builtPatchBladeCount = bladesPerMicroPatch;
         }
 
@@ -575,15 +551,24 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_UseGrassNormalMap", customGroundNormal != null ? 1f : 0f);
             mat.SetTexture("_GrassMaskMap", customGroundMaskAO);
             mat.SetFloat("_UseGrassMaskMap", customGroundMaskAO != null ? 1f : 0f);
+            mat.SetTexture("_PitchMacroMap", customPitchMacroMap);
+            mat.SetFloat("_UsePitchMacroMap", customPitchMacroMap != null ? 1f : 0f);
+            mat.SetTexture("_TurfFlowGrainMap", customTurfFlowGrainMap);
+            mat.SetFloat("_UseTurfFlowMap", customTurfFlowGrainMap != null ? 1f : 0f);
             mat.SetTexture("_PatternMaskMap", customPatternMask);
             mat.SetFloat("_UsePatternMaskMap", customPatternMask != null ? 1f : 0f);
             mat.SetFloat("_GroundTiling", customGroundTiling);
 
             mat.SetColor("_LushLightColor", lushLightGreen);
             mat.SetColor("_LushDarkColor", lushDarkGreen);
-            mat.SetColor("_RootSoilColor", rootSoilColor);
+            mat.SetColor("_DarkPatchColor", darkPatchTint);
+            mat.SetColor("_LightPatchColor", lightPatchTint);
+            mat.SetColor("_EarthySpotColor", earthySpotColor);
             mat.SetColor("_DryTipTint", chlorophyllTipTint);
             mat.SetColor("_ChalkColor", chalkColor);
+
+            mat.SetFloat("_MacroVariationStrength", macroVariationStrength);
+            mat.SetFloat("_EarthyPatchStrength", earthyPatchStrength);
 
             mat.SetFloat("_PitchWidth", pitchWidth);
             mat.SetFloat("_PitchLength", pitchLength);
@@ -595,9 +580,10 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_StripeCount", mowingStripeCount);
             mat.SetFloat("_StripeContrast", stripeContrast);
             mat.SetFloat("_AnisoSheen", anisotropicSheen);
+            mat.SetFloat("_SwirlGrainWeight", swirlGrainWeight);
+            mat.SetFloat("_ViewGrainShift", viewAngleGrainShift);
             mat.SetFloat("_SpecSmoothness", specularSmoothness);
             mat.SetFloat("_SubsurfaceScatter", subsurfaceScattering);
-            mat.SetFloat("_WearIntensity", matchWearIntensity);
         }
 
         private void ApplyBladeMaterialCommon(Material mat, float refHeight, float minY, bool isProcedural)
@@ -609,16 +595,25 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_UseBladeNormalMap", customGrassBladeNormal != null ? 1f : 0f);
             mat.SetTexture("_BaseGrassMap", customGroundAlbedo);
             mat.SetFloat("_UseBaseGrassMap", customGroundAlbedo != null ? 1f : 0f);
+            mat.SetTexture("_PitchMacroMap", customPitchMacroMap);
+            mat.SetFloat("_UsePitchMacroMap", customPitchMacroMap != null ? 1f : 0f);
+            mat.SetTexture("_TurfFlowGrainMap", customTurfFlowGrainMap);
+            mat.SetFloat("_UseTurfFlowMap", customTurfFlowGrainMap != null ? 1f : 0f);
             mat.SetFloat("_GroundTiling", customGroundTiling);
 
             mat.SetColor("_LushLightColor", lushLightGreen);
             mat.SetColor("_LushDarkColor", lushDarkGreen);
-            mat.SetColor("_RootSoilColor", rootSoilColor);
+            mat.SetColor("_DarkPatchColor", darkPatchTint);
+            mat.SetColor("_LightPatchColor", lightPatchTint);
+            mat.SetColor("_EarthySpotColor", earthySpotColor);
             mat.SetColor("_DryTipTint", chlorophyllTipTint);
             mat.SetColor("_ChalkColor", chalkColor);
 
-            mat.SetFloat("_BladeHeight", bladeHeight);
-            mat.SetFloat("_BladeWidthScale", bladeWidthMultiplier);
+            mat.SetFloat("_MacroVariationStrength", macroVariationStrength);
+            mat.SetFloat("_EarthyPatchStrength", earthyPatchStrength);
+
+            mat.SetFloat("_BladeHeight", grassBladeHeight);
+            mat.SetFloat("_BladeWidthScale", grassBladeWidthScale);
             mat.SetFloat("_MowingBend", mowingPhysicalLean);
             mat.SetFloat("_NaturalDroop", naturalBladeCurve);
             mat.SetFloat("_MeshReferenceHeight", refHeight);
@@ -628,6 +623,8 @@ namespace FC26PitchTurfPro
             mat.SetFloat("_RootAOStrength", rootAmbientOcclusion);
             mat.SetFloat("_SpecSmoothness", specularSmoothness);
             mat.SetFloat("_AnisoSheen", anisotropicSheen);
+            mat.SetFloat("_SwirlGrainWeight", swirlGrainWeight);
+            mat.SetFloat("_ViewGrainShift", viewAngleGrainShift);
             mat.SetFloat("_SubsurfaceScatter", subsurfaceScattering);
 
             mat.SetFloat("_WindSpeed", windSpeed);
@@ -641,7 +638,6 @@ namespace FC26PitchTurfPro
             mat.SetInt("_MowingPattern", (int)mowingPattern);
             mat.SetFloat("_StripeCount", mowingStripeCount);
             mat.SetFloat("_StripeContrast", stripeContrast);
-            mat.SetFloat("_WearIntensity", matchWearIntensity);
             mat.SetFloat(PropEnableFrustumCull, enableGpuFrustumCulling ? 1f : 0f);
         }
 
@@ -724,7 +720,6 @@ namespace FC26PitchTurfPro
             Bounds pitchWorldBounds = new Bounds(transform.position, new Vector3(totalW + totalL, 12f, totalW + totalL));
             ShadowCastingMode shadowMode = castGrassBladeShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
-            // Submit Ring 0: Hero Close-Up Ultra-Dense Carpet (1 Draw Call)
             _ring0GrassMat.SetVector(PropRenderCamPos, camPos4);
             _ring0GrassMat.SetVector(PropRenderCamFwd, camFwd4);
             _ring0GrassMat.SetFloat(PropFrustumMinCos, minCos);
@@ -734,7 +729,6 @@ namespace FC26PitchTurfPro
                 bladeMesh, 0, _ring0GrassMat, pitchWorldBounds, s0 * s0,
                 null, shadowMode, receiveShadows: true, gameObject.layer, cam);
 
-            // Submit Ring 1: Match Near Carpet (1 Draw Call)
             if (rings.enableRing1 && _ring1GrassMat != null)
             {
                 _ring1GrassMat.SetVector(PropRenderCamPos, camPos4);
@@ -747,7 +741,6 @@ namespace FC26PitchTurfPro
                     null, ShadowCastingMode.Off, receiveShadows: true, gameObject.layer, cam);
             }
 
-            // Submit Ring 2: Broadcast Transition Carpet (1 Draw Call)
             if (rings.enableRing2 && _ring2GrassMat != null)
             {
                 _ring2GrassMat.SetVector(PropRenderCamPos, camPos4);
