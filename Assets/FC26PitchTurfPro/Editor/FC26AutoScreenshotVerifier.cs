@@ -155,10 +155,11 @@ namespace FC26PitchTurfPro.EditorTools
                     northGoal + new Vector3(-2.6f, 1.55f, -14.8f),
                     northGoal + new Vector3(0f, 0.75f, 0.5f), 45f);
 
-                // 4. EA Sports FC Broadcast Sideline Camera Match
-                RenderSingleShot(cam, outDir, "04_EA_Broadcast_MatchAngle.png",
-                    pitch.transform.TransformPoint(new Vector3(41.5f, 16.5f, 25.5f)),
-                    pitch.transform.TransformPoint(new Vector3(-1.5f, 0.2f, 36.5f)), 31f);
+                // 4. Exact Game View Midfield Broadcast Angle (matches user's red-circled Game View screenshot!):
+                //    Sideline camera looking across halfway line + center circle + opposite touchline at 12m-30m!
+                RenderSingleShot(cam, outDir, "04_GameView_MidfieldArcCheck.png",
+                    pitch.transform.TransformPoint(new Vector3(26.0f, 11.8f, -12.0f)),
+                    pitch.transform.TransformPoint(new Vector3(-12.0f, 0.0f, -4.0f)), 45f);
 
                 File.WriteAllText(Path.Combine(outDir, "capture_done.txt"), DateTime.Now.ToString("O"));
                 Debug.Log("[FC26ScreenshotVerifier] Captured 5 verification screenshots to: " + outDir);

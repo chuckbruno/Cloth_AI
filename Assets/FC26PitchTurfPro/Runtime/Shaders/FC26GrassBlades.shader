@@ -363,9 +363,11 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float refH = max(_MeshReferenceHeight, 0.001);
                 float height01 = saturate((input.positionOS.y - _MeshMinY) / refH);
 
-                // CRITICAL FIX: NEVER multiply closeDetailFade by ringEnvelope!
-                // Blade rib & root definition stays 100% continuous across Ring 0 -> Ring 1 -> Ring 2!
-                float closeDetailFade = (1.0 - smoothstep(18.0, 38.0, dist3D)) * altitudeFade;
+                // Sub-pixel anti-peppering gate:
+                // Upright grass blades beyond ~13m (or when camera is > 10m high in Game View) are < 2px tall;
+                // fading micro root/rib contrast to 1.0 before blades go sub-pixel completely prevents the dark speckled ring!
+                float camHeightDetailGate = 1.0 - smoothstep(4.2, 10.5, camHeight);
+                float closeDetailFade = (1.0 - smoothstep(5.0, 13.5, dist3D)) * camHeightDetailGate * altitudeFade;
 
                 float perBladeRand = frac(rnd.x * 5.17 + bladeHash * 1.73);
                 float clumpHeightScale = lerp(1.0, lerp(1.0 - _HeightVariance, 1.0 + _HeightVariance, perBladeRand) * bladeLocalHeightMult, 0.75);
@@ -394,9 +396,8 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float2 randomLeanDir = float2(cos(bladeLeanAngle), sin(bladeLeanAngle));
                 float2 bendOffsetXZ = (fiberDirLocal * _MowingBend + randomLeanDir * _NaturalDroop) * (targetH * bendFactor);
 
-                float windPhase = _Time.y * _WindSpeed + dot(rootPitchXZ, float2(0.85, 0.52)) * _WindWaveScale + perBladeRand * 2.4;
-                float windGust = sin(windPhase) * 0.65 + cos(windPhase * 1.73 + 1.2) * 0.35;
-                float2 windOffsetXZ = float2(0.8, 0.6) * (windGust * _WindStrength * bendFactor * heightKeep);
+                float2 windOffsetXZ = FC26EvalBladeWindOffset(
+                    rootPitchXZ, perBladeRand, _WindSpeed, _WindStrength, _WindWaveScale, bendFactor, heightKeep);
 
                 float3 rootLS = float3(rootPitchXZ.x, 0.0, rootPitchXZ.y);
                 float3 rootWS = mul(_FC26_PitchLocalToWorld, float4(rootLS, 1.0)).xyz;
@@ -520,12 +521,22 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 baseGreen = FC26ApplyViewDependentFiberShift(baseGreen, V, fiberDirWS, clumpSheenMask, _ViewGrainShift, earthySpotMask);
 
-                // Crisp 3D Blade Crevice & Rib Definition continuous across Ring 0 and Ring 1!
-                float depthAmt = clamp(_RootAOStrength, 0.0, 0.48) * closeFade;
-                float occCompensatedGrad = lerp(1.0 - depthAmt * 0.80, 1.03, smoothstep(0.0, 0.76, height01));
-                float zeroMeanRib = lerp(1.0, 0.89 + 0.22 * (1.0 - abs(uv.x - 0.5) * 2.0), closeFade);
-                float bladeVar = lerp(1.0, lerp(0.91, 1.09, clumpRand), closeFade);
-                baseGreen *= (occCompensatedGrad * zeroMeanRib * bladeVar);
+                // Macro leaf V-fold 3D depth & micro-veins at close range (< 6m), fading to strictly
+                // 1.000 luminance-neutral beyond 12.5m so wide/broadcast views have ZERO dark ring!
+                float macroLeafFade = saturate((closeFade - 0.35) / 0.65);
+                float depthAmt = clamp(_RootAOStrength, 0.0, 0.45) * closeFade;
+                float neutralGrad = lerp(1.0 - depthAmt * 0.42, 1.0 + depthAmt * 0.42, height01);
+                float macroRichGrad = lerp(0.74, 1.18, smoothstep(0.0, 0.92, height01));
+                float bladeGrad = lerp(neutralGrad, macroRichGrad, macroLeafFade * 0.72);
+
+                float zeroMeanRib = lerp(1.0, 0.93 + 0.14 * (1.0 - abs(uv.x - 0.5) * 2.0), closeFade);
+                float microVeins = 1.0 + sin(uv.x * 31.4159) * (0.038 * macroLeafFade);
+                float bladeVar = lerp(1.0, lerp(0.92, 1.08, clumpRand), closeFade);
+                baseGreen *= (bladeGrad * zeroMeanRib * microVeins * bladeVar);
+
+                // Subtle sunlit mowed-tip chlorophyll warmth in close-up
+                float cutTipMask = smoothstep(0.76, 1.0, height01) * macroLeafFade * (1.0 - chalkMask);
+                baseGreen = lerp(baseGreen, _DryTipTint.rgb * 1.02, cutTipMask * 0.22);
 
                 if (_UseBladeTexture > 0.5)
                 {
@@ -536,6 +547,14 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 half3 albedo = lerp(baseGreen, _ChalkColor.rgb, chalkCoat);
 
                 float3 N = normalize(input.groundUpWS);
+                if (macroLeafFade > 0.005)
+                {
+                    // Subtle 3D V-fold curvature across blade width so close-up leaves catch realistic sun glints
+                    float sideFold = (uv.x - 0.5) * 2.0 * (0.28 * macroLeafFade);
+                    float leafAng = clumpRand * 6.2831853;
+                    float2 leafSideXZ = float2(-sin(leafAng), cos(leafAng));
+                    N = normalize(N + float3(leafSideXZ.x * sideFold, 0.0, leafSideXZ.y * sideFold));
+                }
                 if (_UseBladeNormalMap > 0.5 && closeFade > 0.01)
                 {
                     float3 tsN = UnpackNormal(SAMPLE_TEXTURE2D(_BladeNormalMap, sampler_BladeNormalMap, uv));
@@ -547,11 +566,10 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
 
-                float ambientAO = lerp(1.0, lerp(0.86, 1.01, smoothstep(0.0, 0.72, height01)), closeFade) * contactAO;
-                half3 sh = max(SampleSH(N), half3(0.26, 0.31, 0.23));
-                half3 ambient = albedo * sh * ambientAO;
+                half3 sh = max(SampleSH(N), half3(0.25, 0.30, 0.225));
+                half3 ambient = albedo * sh * contactAO;
 
-                float bladeSssMask = lerp(0.48, lerp(0.24, 0.50, smoothstep(0.05, 0.75, height01)), closeFade);
+                float bladeSssMask = lerp(0.48, lerp(0.36, 0.60, height01), closeFade);
                 half3 directLit = FC26ShadeTurfLightUnified(
                     mainLight, N, V, fiberDirWS, albedo, _DryTipTint.rgb,
                     roughness, _SubsurfaceScatter, bladeSssMask, earthySpotMask, chalkCoat);
@@ -689,7 +707,7 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 Varyings o = (Varyings)0;
 
                 float3 camPosLS = mul(_FC26_PitchWorldToLocal, float4(_RenderCameraPosWS.xyz, 1.0)).xyz;
-                float altitudeFade = 1.0 - smoothstep(14.0, 28.0, abs(camPosLS.y));
+                float altitudeFade = 1.0 - smoothstep(4.2, 9.5, abs(camPosLS.y));
                 if (altitudeFade <= 0.005)
                 {
                     o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
@@ -714,11 +732,15 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 sincos(angle, s, c);
 
                 float2 scatterXZ = float2(0.0, 0.0);
+                float bladeHash = input.color.r;
+                float bladeLocalHeightMult = 1.0;
                 if (_IsProceduralPatch > 0.5)
                 {
                     scatterXZ = float2(
                         input.uv1.x * c - input.uv1.y * s,
                         input.uv1.x * s + input.uv1.y * c) * spacing;
+                    bladeHash = input.uv1.z;
+                    bladeLocalHeightMult = max(0.75, input.uv1.w);
                 }
 
                 float2 rootPitchXZ = cellCenterXZ + scatterXZ;
@@ -734,9 +756,12 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 }
 
                 // Feather shadow opacity smoothly to 0 well before Ring 0 ends -> ZERO dark shadow circle!
-                float radialShadowFade = 1.0 - smoothstep(_RingOuterRadius * 0.25, _RingOuterRadius * 0.82, distXZ);
+                // Blade-locked stochastic shadow width keeps soft micro-shadows 100% temporally rock-solid in video!
+                float radialShadowFade = 1.0 - smoothstep(_RingOuterRadius * 0.22, _RingOuterRadius * 0.78, distXZ);
                 float shadowOp = _BladeShadowOpacity * radialShadowFade * altitudeFade;
-                if (shadowOp <= 0.02)
+                float bladeShadowHash = frac(bladeHash * 0.7548776 + rnd.x * 0.5698403 + rnd.y * 0.324718);
+                float bladeShadowKeep = saturate((shadowOp * 1.55 - bladeShadowHash * 0.65) / 0.30);
+                if (bladeShadowKeep <= 0.015)
                 {
                     o.positionCS = float4(2.0, 2.0, 2.0, 0.0);
                     return o;
@@ -744,18 +769,35 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
 
                 float refH = max(_MeshReferenceHeight, 0.001);
                 float height01 = saturate((input.positionOS.y - _MeshMinY) / refH);
+                float perBladeRand = frac(rnd.x * 5.17 + bladeHash * 1.73);
+                float clumpHeightScale = lerp(1.0, lerp(1.0 - _HeightVariance, 1.0 + _HeightVariance, perBladeRand) * bladeLocalHeightMult, 0.75);
 
-                // Only cast shadow from upper 70% of slender blade core to avoid ground root shadow-acne!
-                float targetH = _BladeHeight;
-                float slenderShadowWidth = (_BladeHeight / refH) * _BladeWidthScale * 0.52;
+                float targetH = _BladeHeight * clumpHeightScale;
+                float slenderShadowWidth = (_BladeHeight / refH) * _BladeWidthScale * 0.72 * bladeShadowKeep;
 
                 float3 rotLS;
                 rotLS.x = (input.positionOS.x * c - input.positionOS.z * s) * slenderShadowWidth;
                 rotLS.z = (input.positionOS.x * s + input.positionOS.z * c) * slenderShadowWidth;
                 rotLS.y = height01 * targetH;
 
-                float3 finalLS = float3(rootPitchXZ.x, 0.0, rootPitchXZ.y) + rotLS;
+                float bendFactor = height01 * height01;
+                float bladeLeanAngle = angle + bladeHash * 6.2831853;
+                float2 randomLeanDir = float2(cos(bladeLeanAngle), sin(bladeLeanAngle));
+                float2 windOffsetXZ = FC26EvalBladeWindOffset(
+                    rootPitchXZ, perBladeRand, _WindSpeed, _WindStrength, _WindWaveScale, bendFactor, 1.0);
+
+                float3 rootLS = float3(rootPitchXZ.x, 0.0, rootPitchXZ.y);
+                float3 rootWS = mul(_FC26_PitchLocalToWorld, float4(rootLS, 1.0)).xyz;
+                float2 tramplePushWS;
+                float trampleCompress, contactAO;
+                FC26EvalTrampling(rootWS, tramplePushWS, trampleCompress, contactAO);
+
+                float3 finalLS = rootLS + rotLS;
+                finalLS.xz += randomLeanDir * (_NaturalDroop * targetH * bendFactor) + windOffsetXZ;
+                finalLS.y *= (1.0 - trampleCompress * 0.78);
+
                 float3 posWS = mul(_FC26_PitchLocalToWorld, float4(finalLS, 1.0)).xyz;
+                posWS.xz += tramplePushWS * height01;
                 float3 normWS = float3(0, 1, 0);
 
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -764,8 +806,8 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                 float3 lightDir = _LightDirection;
                 #endif
 
-                // Extra anti-self-acne push along light ray so grass blades don't self-blacken!
-                posWS -= lightDir * 0.022;
+                // Subtle 6mm anti-self-acne push along light ray so grass blades cast crisp, airy micro-shadows onto neighboring blades!
+                posWS -= lightDir * 0.006;
 
                 float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, lightDir));
                 #if UNITY_REVERSED_Z
@@ -787,10 +829,6 @@ Shader "FC26PitchTurfPro/FC26GrassBlades"
                     clip(alpha - _AlphaCutoff);
                 }
 
-                // Interleaved Gradient Noise (IGN) dithered shadow transmission:
-                // URP Soft Shadow PCF smooths this into a natural, airy ~28% translucent leaf shadow!
-                float ign = frac(52.9829189 * frac(dot(input.positionCS.xy, float2(0.06711056, 0.00583715))));
-                clip(input.uvAndShadowOp.z - ign);
                 return 0;
             }
             ENDHLSL

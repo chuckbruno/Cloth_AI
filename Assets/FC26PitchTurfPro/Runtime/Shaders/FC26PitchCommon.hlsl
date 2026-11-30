@@ -10,6 +10,13 @@ int _FC26_TrampleCount;
 float4 _FC26_TrampleSpheres[8];
 float4x4 _FC26_PitchWorldToLocal;
 float4x4 _FC26_PitchLocalToWorld;
+float _FC26_UseCustomTime;
+float _FC26_CustomTimeSeconds;
+
+float FC26GetWindTime()
+{
+    return (_FC26_UseCustomTime > 0.5) ? _FC26_CustomTimeSeconds : _Time.y;
+}
 
 float FC26Hash12(float2 p)
 {
@@ -412,7 +419,7 @@ half3 FC26ApplyViewDependentFiberShift(
     float earthyMask)
 {
     float2 viewXZ = normalize(V.xz + float2(1e-5, 1e-5));
-    float angleGate = 1.0 - pow(saturate(abs(V.y)), 2.4) * 0.55;
+    float angleGate = 1.0 - pow(max(saturate(abs(V.y)), 1e-4), 2.4) * 0.55;
     float grainAlign = dot(-viewXZ, fiberDirWS); // [-1 .. +1] as camera rotates 360 deg!
 
     float shift = grainAlign * viewShiftStrength * clumpSheenMask * angleGate * (1.0 - earthyMask * 0.65);
@@ -454,17 +461,51 @@ half3 FC26ShadeTurfLightUnified(
 
     // Anisotropic grass fiber specular tinted by warm chlorophyll
     float3 fiberAxis = normalize(float3(fiberDirWS.x * 0.48, 0.88, fiberDirWS.y * 0.48));
-    float tdh = dot(fiberAxis, H);
-    float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
+    float tdh = clamp(dot(fiberAxis, H), -0.9999, 0.9999);
+    float sinTH = sqrt(max(1e-4, 1.0 - tdh * tdh));
     float specExp = exp2(lerp(2.6, 6.2, 1.0 - roughness));
     float specFactor = pow(sinTH, specExp) * (1.0 - roughness) * 0.12 * (1.0 - earthyMask * 0.65) * (1.0 - chalkMask * 0.75);
     half3 specCol = lerp(albedo * 2.8, tipTint * 1.15, 0.45) * specFactor * rawShadow;
 
-    float backView = pow(saturate(dot(V, -L)), 2.6);
+    float backDot = max(saturate(dot(V, -L)), 1e-4);
+    float backView = (dot(V, -L) > 0.001) ? pow(backDot, 2.6) : 0.0;
     float sss = backView * sssStrength * sssMask * (1.0 - chalkMask * 0.85) * (1.0 - earthyMask * 0.55);
     half3 sssCol = tipTint * (sss * 0.34 * lerp(0.25, 1.0, rawShadow));
 
     return (albedo * wrapNdl * translucentShadow + (specCol + sssCol) * light.distanceAttenuation) * light.color;
+}
+
+// =============================================================================
+// Shared Two-Layer Natural Stadium Wind Gusts + Per-Blade Micro-Flutter
+// Used identically by GrassVert and GrassShadowVert so soft blade shadows sway
+// in sync with 3D blades at frame-accurate 30fps/60fps!
+// =============================================================================
+float2 FC26EvalBladeWindOffset(
+    float2 rootPitchXZ,
+    float perBladeRand,
+    float windSpeed,
+    float windStrength,
+    float windWaveScale,
+    float bendFactor,
+    float heightKeep)
+{
+    float t = FC26GetWindTime() * windSpeed;
+    float2 windDir = float2(0.83205, 0.55470);
+    float2 crossDir = float2(-0.55470, 0.83205);
+
+    // Rolling stadium breeze gusts across the turf
+    float spatialGust = FC26ValueNoise(rootPitchXZ * 0.22 - windDir * (t * 0.38));
+    float travelWave = sin(dot(rootPitchXZ, windDir) * windWaveScale - t * 1.45 + spatialGust * 2.2);
+    float gustEnvelope = lerp(0.35, 1.35, spatialGust);
+
+    // Subtle individual blade tip flutter so neighboring blades never move robotically
+    float microFlutter = sin(t * 2.85 + perBladeRand * 6.2831853) * 0.35
+                       + cos(t * 4.10 + perBladeRand * 11.73) * 0.18;
+    float crossFlutter = sin(t * 2.30 + perBladeRand * 9.42) * 0.22;
+
+    float mainDisp = (travelWave * gustEnvelope * 0.85 + microFlutter) * windStrength * bendFactor * heightKeep;
+    float sideDisp = crossFlutter * windStrength * bendFactor * heightKeep;
+    return windDir * mainDisp + crossDir * sideDisp;
 }
 
 #endif // FC26_PITCH_COMMON_INCLUDED

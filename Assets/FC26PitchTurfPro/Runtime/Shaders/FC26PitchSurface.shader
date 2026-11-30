@@ -256,9 +256,10 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
                 float ao = 1.0;
                 if (_UseGrassMaskMap > 0.5)
                 {
+                    float aoDistFade = (1.0 - smoothstep(10.0, 22.0, camDist)) * insideMask;
                     half4 maskSample = FC26SampleStochasticGrad(_GrassMaskMap, sampler_GrassMaskMap, uvFine, ddxFine, ddyFine);
-                    roughness = saturate(lerp(roughness, maskSample.r, 0.30 * insideMask));
-                    ao = lerp(1.0, lerp(0.88, 1.0, maskSample.g), insideMask);
+                    roughness = saturate(lerp(roughness, maskSample.r, 0.30 * aoDistFade));
+                    ao = lerp(1.0, lerp(0.90, 1.0, maskSample.g), aoDistFade);
                 }
 
                 float2 tramplePush;
@@ -283,7 +284,7 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
                 float3 normalTS = float3(0.0, 0.0, 1.0);
                 if (_UseGrassNormalMap > 0.5 && insideMask > 0.001)
                 {
-                    float normFade = (1.0 - smoothstep(14.0, 48.0, camDist)) * insideMask;
+                    float normFade = (1.0 - smoothstep(10.0, 24.0, camDist)) * insideMask;
                     half4 packedN = FC26SampleStochasticGrad(_GrassNormalMap, sampler_GrassNormalMap, uvFine, ddxFine, ddyFine);
                     normalTS = UnpackNormalScale(packedN, _NormalScale * normFade);
                 }
@@ -299,7 +300,7 @@ Shader "FC26PitchTurfPro/FC26PitchSurface"
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
 
-                half3 sh = max(SampleSH(N), half3(0.24, 0.29, 0.22));
+                half3 sh = max(SampleSH(N), half3(0.25, 0.30, 0.225));
                 half3 ambient = grassCol * sh * ao;
 
                 float2 effectiveFiberWS = fiberDirWS * insideMask;
