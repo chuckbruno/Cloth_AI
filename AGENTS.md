@@ -3,8 +3,9 @@
 > **Audience**: All AI coding agents (Antigravity, Claude Code, Cursor, Codex, Windsurf, etc.) continuing development on this repository.  
 > **Read this entire document before modifying any physics solver, scene setup, or running any terminal commands.**
 >
-> **📦 BRANCH NOTE (`release/asset-store` vs `main`)**:
-> - **`release/asset-store` (Current Branch)**: Commercial Unity Asset Store & UPM Hybrid package located entirely under `Assets/GoalNetPhysicsPro/` (namespaces `GoalNetPhysicsPro` & `GoalNetPhysicsPro.EditorTools`, assemblies `GoalNetPhysicsPro.Runtime` & `GoalNetPhysicsPro.Editor`). All external `.fbx` models are replaced by 100% procedural C# generators (`ProceduralGoalNetGenerator` with Long-Range Attachment `SupportCable` headline tethers + `ProceduralSoccerBallGenerator`), dual URP/Built-in shaders, 4 ready-made Prefabs, `GoalNetSetupWizardWindow`, and `GoalNetPhysicsPro_Demo.unity`.
+> **📦 BRANCH NOTE (`feat/fc26-pitch-turf` / `release/asset-store` / `main`)**:
+> - **`feat/fc26-pitch-turf` (Stadium Pitch & 3D Grass Branch)**: Adds the complete FIFA 11v11 `105m x 68m` hybrid 3D grass system under `Assets/FC26PitchTurfPro/`. **👉 Read [`Assets/FC26PitchTurfPro/AGENTS.md`](./Assets/FC26PitchTurfPro/AGENTS.md) in full before editing any turf scripts, ring instancing parameters, or grass shaders!**
+> - **`release/asset-store`**: Commercial Unity Asset Store & UPM Hybrid package located entirely under `Assets/GoalNetPhysicsPro/` (namespaces `GoalNetPhysicsPro` & `GoalNetPhysicsPro.EditorTools`, assemblies `GoalNetPhysicsPro.Runtime` & `GoalNetPhysicsPro.Editor`). All external `.fbx` models are replaced by 100% procedural C# generators (`ProceduralGoalNetGenerator` with Long-Range Attachment `SupportCable` headline tethers + `ProceduralSoccerBallGenerator`), dual URP/Built-in shaders, 4 ready-made Prefabs, `GoalNetSetupWizardWindow`, and `GoalNetPhysicsPro_Demo.unity`.
 > - **`main` Branch**: Original R&D benchmark repository (`Assets/Scripts/GoalNetSim/`, `GoalNetAutoHarness.cs`, `GoalNetVideoRecorder.cs`, and `ClothSim.unity`).
 
 ---
