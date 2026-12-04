@@ -107,7 +107,7 @@ namespace EmiratesStadiumPBR.Editor
                 $"  • HDRI: {usedHdrPath} (4096px BC6H Linear, Skybox Rotation = {chosenSkyRotation:F1}°)\n" +
                 $"  • Sun Locked: Elevation = {sunElevDeg:F1}°, Azimuth = {sunAzimDeg:F1}° (Mixed, 5650K, Intensity 2.6)\n" +
                 $"  • Static GI Renderers: {staticMeshesConfigured}, 3D Light Probes: {probeCount}, URP Assets Tuned: {urpAssetsUpdated}\n" +
-                $"  • Lightmapper: Progressive GPU | Baked Indirect + Directional | Res 16.0 (~7-9x 4096 BC6H HQ HDR Lightmaps) | 4 Bounces | 1024 Indirect Samples | 3.5m AO");
+                $"  • Lightmapper: Progressive GPU | Baked Indirect + Directional | Res 8.0 (~7-9x 2048 BC6H HQ HDR Lightmaps) | 4 Bounces | 512 Indirect Samples | 3.5m AO");
 
             if (startBakeImmediately)
             {
@@ -134,7 +134,7 @@ namespace EmiratesStadiumPBR.Editor
                     $"2. Exact Sun Lock: Elev {sunElevDeg:F1}°, Azimuth {sunAzimDeg:F1}° (5650K, Mixed Shadows)\n" +
                     $"3. URP Upgraded: HDR Grading ON, 300m 4-Cascade 4K Soft Shadows, 280m SSAO\n" +
                     $"4. Post-Processing: ACES Filmic Tonemapping + HDR Specular Bloom + SMAA High\n" +
-                    $"5. GPU Bake Ready: Progressive GPU, Res 16.0 (~7–9 Dedicated 4096px HQ HDR Lightmaps), 4 Bounces, 1024 Samples, 3.5m AO, {probeCount} Light Probes & 5 HDR Reflection Probes.\n\n" +
+                    $"5. GPU Bake Ready: Progressive GPU, Res 8.0 (~7–9 Dedicated 2048px HQ HDR Lightmaps), 4 Bounces, 512 Samples, 3.5m AO, {probeCount} Light Probes & 5 HDR Reflection Probes.\n\n" +
                     $"Next: Click 'Tools -> Emirates Stadium PBR -> 6. Configure & Start High-Quality GPU Lightmap Bake Now' (or click 'Generate Lighting' in Window -> Rendering -> Lighting)!",
                     "OK");
             }
@@ -777,9 +777,10 @@ namespace EmiratesStadiumPBR.Editor
 
                 if (rootName.StartsWith("EmiratesStadium", StringComparison.OrdinalIgnoreCase))
                 {
-                    // High-frequency tubular steelwork & emissive fixtures -> Cast full GI shadows, receive smooth 3D Light Probes!
+                    // High-frequency tubular steelwork, 3D fin-seat arrays & emissive fixtures -> Cast full GI shadows, receive smooth 3D Light Probes!
                     bool useProbes = n.Contains("Roof_Trusses") || n.Contains("Roof_Floodlights") ||
-                                     n.Contains("LED_Ribbons")  || n.Contains("Scoreboards");
+                                     n.Contains("LED_Ribbons")  || n.Contains("Scoreboards") ||
+                                     n.Contains("LowerStand_Seats");
 
                     StaticEditorFlags flags = StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic;
                     if (!useProbes && !n.Contains("Roof_Canopy"))
@@ -796,8 +797,8 @@ namespace EmiratesStadiumPBR.Editor
                     else
                     {
                         mr.receiveGI = ReceiveGI.Lightmaps;
-                        // Area-normalized ScaleInLightmap at Resolution=16 so EVERY major stadium tier/part
-                        // fills ~75%-85% of its OWN dedicated 4096x4096 Lightmap (~7-9 4K Lightmaps total)!
+                        // Area-normalized ScaleInLightmap at Resolution=8 so EVERY major stadium tier/part
+                        // fills ~75%-85% of its OWN dedicated 2048x2048 Lightmap (~7-9 2K Lightmaps total)!
                         float scale = 1.20f;
                         if (n.Contains("Tunnel_And_Dugouts")) scale = 7.50f;
                         else if (n.Contains("LowerStand_Seats") || n.Contains("UpperStand_Seats")) scale = 1.60f;
@@ -809,6 +810,19 @@ namespace EmiratesStadiumPBR.Editor
 
                         ApplyLightmapRendererSettings(mr, scale);
                     }
+                    mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbesAndSkybox;
+                    EditorUtility.SetDirty(mr);
+                    count++;
+                }
+                else if (rootName.Contains("AdBoard") || n.Contains("AdBoard"))
+                {
+                    // Procedural Unity LED perimeter ad boards use custom shaders that sample SampleSH(N) (Light Probes),
+                    // not Lightmap UV2 -> ContributeGI for ground contact occlusion + BlendProbes to receive green grass bounce!
+                    GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
+
+                    Undo.RecordObject(mr, "Configure AdBoard GI");
+                    mr.receiveGI = ReceiveGI.LightProbes;
+                    mr.lightProbeUsage = LightProbeUsage.BlendProbes;
                     mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbesAndSkybox;
                     EditorUtility.SetDirty(mr);
                     count++;
@@ -872,15 +886,15 @@ namespace EmiratesStadiumPBR.Editor
 
             var pts = new List<Vector3>(240);
 
-            // 1. Pitch & Touchline 2-Layer Grid (for players, ball, goal nets, dugouts)
-            float[] xs = { -42f, -21f, 0f, 21f, 42f };
+            // 1. Pitch & Touchline 2-Layer Grid (for players, ball, goal nets, dugouts, perimeter LED ad boards)
+            float[] xs = { -38f, -19f, 0f, 19f, 38f };
             float[] zs = { -56f, -28f, 0f, 28f, 56f };
             foreach (float x in xs)
             {
                 foreach (float z in zs)
                 {
-                    pts.Add(new Vector3(x, 0.9f, z));
-                    pts.Add(new Vector3(x, 4.0f, z));
+                    pts.Add(new Vector3(x, 0.55f, z)); // Low grass-bounce probe layer (captures lush green turf bounce onto ad boards!)
+                    pts.Add(new Vector3(x, 3.80f, z));
                 }
             }
 
@@ -982,18 +996,18 @@ namespace EmiratesStadiumPBR.Editor
             ls.mixedBakeMode = MixedLightingMode.IndirectOnly; // Displayed as "Baked Indirect" in Unity Inspector!
             ls.directionalityMode = LightmapsMode.CombinedDirectional; // Normal maps react to bounced GI direction!
 
-            // Multi-Atlas Ultra-Precision: Resolution = 16.0 + per-tier ScaleInLightmap allocates ~7-9 dedicated 4096x4096 HDR Lightmaps!
-            ls.lightmapResolution = 16.0f;
-            ls.lightmapMaxSize = 4096;
-            ls.lightmapPadding = 4;
+            // Multi-Atlas Fast High-Precision: Resolution = 8.0 + per-tier ScaleInLightmap allocates ~7-9 dedicated 2048x2048 HDR Lightmaps!
+            ls.lightmapResolution = 8.0f;
+            ls.lightmapMaxSize = 2048;
+            ls.lightmapPadding = 2;
 
             // Rich 4-bounce GI with AI Denoising & Environment MIS (mandatory for sharp 4K HDRI sun!)
             ls.maxBounces = 4;
             ls.indirectScale = 1.12f;
             ls.albedoBoost = 1.05f;
-            ls.directSampleCount = 64;
-            ls.indirectSampleCount = 1024;
-            ls.environmentSampleCount = 512;
+            ls.directSampleCount = 32;
+            ls.indirectSampleCount = 512;
+            ls.environmentSampleCount = 256;
             ls.environmentImportanceSampling = true;
             ls.lightProbeSampleCountMultiplier = 4f;
             ls.filteringMode = LightingSettings.FilterMode.Auto;

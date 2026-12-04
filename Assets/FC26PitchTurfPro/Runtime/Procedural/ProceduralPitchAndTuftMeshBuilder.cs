@@ -17,33 +17,44 @@ namespace FC26PitchTurfPro
             float totalWidth,
             float totalLength,
             int subdivisionsX = 52,
-            int subdivisionsZ = 76)
+            int subdivisionsZ = 76,
+            float innerTurfWidth = 0f,
+            float innerTurfLength = 0f)
         {
             subdivisionsX = Mathf.Clamp(subdivisionsX, 4, 200);
             subdivisionsZ = Mathf.Clamp(subdivisionsZ, 4, 250);
 
-            int vertsX = subdivisionsX + 1;
-            int vertsZ = subdivisionsZ + 1;
+            float halfW = totalWidth * 0.5f;
+            float halfL = totalLength * 0.5f;
+
+            bool splitSurround = innerTurfWidth > 0.01f && innerTurfLength > 0.01f
+                && (innerTurfWidth < totalWidth - 0.01f || innerTurfLength < totalLength - 0.01f);
+            float halfInnerW = Mathf.Min(innerTurfWidth * 0.5f, halfW);
+            float halfInnerL = Mathf.Min(innerTurfLength * 0.5f, halfL);
+
+            float[] xs = BuildAxisCoords(-halfW, halfW, subdivisionsX, splitSurround, halfInnerW);
+            float[] zs = BuildAxisCoords(-halfL, halfL, subdivisionsZ, splitSurround, halfInnerL);
+
+            int vertsX = xs.Length;
+            int vertsZ = zs.Length;
+            int cellsX = vertsX - 1;
+            int cellsZ = vertsZ - 1;
             int vertCount = vertsX * vertsZ;
 
             var vertices = new Vector3[vertCount];
             var normals = new Vector3[vertCount];
             var tangents = new Vector4[vertCount];
             var uvs = new Vector2[vertCount];
-            var triangles = new int[subdivisionsX * subdivisionsZ * 6];
-
-            float halfW = totalWidth * 0.5f;
-            float halfL = totalLength * 0.5f;
 
             int vIdx = 0;
             for (int z = 0; z < vertsZ; z++)
             {
-                float tz = (float)z / subdivisionsZ;
-                float posZ = Mathf.Lerp(-halfL, halfL, tz);
+                float posZ = zs[z];
+                float tz = Mathf.InverseLerp(-halfL, halfL, posZ);
                 for (int x = 0; x < vertsX; x++)
                 {
-                    float tx = (float)x / subdivisionsX;
-                    float posX = Mathf.Lerp(-halfW, halfW, tx);
+                    float posX = xs[x];
+                    float tx = Mathf.InverseLerp(-halfW, halfW, posX);
 
                     vertices[vIdx] = new Vector3(posX, 0f, posZ);
                     normals[vIdx] = Vector3.up;
@@ -53,25 +64,32 @@ namespace FC26PitchTurfPro
                 }
             }
 
-            int tIdx = 0;
-            for (int z = 0; z < subdivisionsZ; z++)
+            var innerTriangles = new List<int>(cellsX * cellsZ * 6);
+            var outerTriangles = splitSurround ? new List<int>(cellsX * cellsZ * 2) : null;
+
+            for (int z = 0; z < cellsZ; z++)
             {
                 int rowStart = z * vertsX;
                 int nextRowStart = (z + 1) * vertsX;
-                for (int x = 0; x < subdivisionsX; x++)
+                float midZ = 0.5f * (zs[z] + zs[z + 1]);
+                for (int x = 0; x < cellsX; x++)
                 {
                     int i0 = rowStart + x;
                     int i1 = rowStart + x + 1;
                     int i2 = nextRowStart + x;
                     int i3 = nextRowStart + x + 1;
 
-                    triangles[tIdx++] = i0;
-                    triangles[tIdx++] = i2;
-                    triangles[tIdx++] = i1;
+                    float midX = 0.5f * (xs[x] + xs[x + 1]);
+                    bool isOuter = splitSurround && (Mathf.Abs(midX) > halfInnerW || Mathf.Abs(midZ) > halfInnerL);
+                    List<int> target = isOuter ? outerTriangles : innerTriangles;
 
-                    triangles[tIdx++] = i1;
-                    triangles[tIdx++] = i2;
-                    triangles[tIdx++] = i3;
+                    target.Add(i0);
+                    target.Add(i2);
+                    target.Add(i1);
+
+                    target.Add(i1);
+                    target.Add(i2);
+                    target.Add(i3);
                 }
             }
 
@@ -84,9 +102,49 @@ namespace FC26PitchTurfPro
             mesh.normals = normals;
             mesh.tangents = tangents;
             mesh.uv = uvs;
-            mesh.triangles = triangles;
+
+            if (splitSurround && outerTriangles.Count > 0)
+            {
+                mesh.subMeshCount = 2;
+                mesh.SetTriangles(innerTriangles, 0);
+                mesh.SetTriangles(outerTriangles, 1);
+            }
+            else
+            {
+                mesh.triangles = innerTriangles.ToArray();
+            }
+
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private static float[] BuildAxisCoords(float minVal, float maxVal, int subdivisions, bool insertInnerCut, float halfInner)
+        {
+            var coords = new List<float>(subdivisions + 3);
+            for (int i = 0; i <= subdivisions; i++)
+            {
+                coords.Add(Mathf.Lerp(minVal, maxVal, (float)i / subdivisions));
+            }
+            if (insertInnerCut && halfInner > 0.01f && halfInner < maxVal - 0.01f)
+            {
+                InsertUniqueSorted(coords, -halfInner);
+                InsertUniqueSorted(coords, halfInner);
+            }
+            coords.Sort();
+            return coords.ToArray();
+        }
+
+        private static void InsertUniqueSorted(List<float> list, float value)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (Mathf.Abs(list[i] - value) < 0.02f)
+                {
+                    list[i] = value;
+                    return;
+                }
+            }
+            list.Add(value);
         }
 
         /// <summary>

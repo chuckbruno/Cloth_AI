@@ -123,6 +123,8 @@ namespace FC26PitchTurfPro
         public Color earthySpotColor = new Color(0.45f, 0.41f, 0.15f, 1f);
         public Color chlorophyllTipTint = new Color(0.52f, 0.64f, 0.20f, 1f);
         public Color apronSurroundColor = new Color(0.46f, 0.31f, 0.27f, 1f);
+        [Tooltip("Optional custom Material for the outer stadium surround ring (e.g. Mat_Rubber_Track). Leave empty to use Apron Surround Color.")]
+        public Material outerSurroundMaterial;
 
         // =====================================================================
         // 5. Upright 3D Grass Blade Profile & Soft Shadow Opacity
@@ -347,9 +349,10 @@ namespace FC26PitchTurfPro
         public void RebuildPitchGroundIfNeeded()
         {
             Transform child = transform.Find(GroundChildName);
-            if (child == null || generatedGroundMesh == null || sharedGroundMaterial == null)
+            bool needsSubmeshUpgrade = outerSurroundMaterial != null && (generatedGroundMesh == null || generatedGroundMesh.subMeshCount < 2);
+            if (child == null || generatedGroundMesh == null || sharedGroundMaterial == null || needsSubmeshUpgrade)
             {
-                RebuildPitchGround(forceRebuildMesh: generatedGroundMesh == null);
+                RebuildPitchGround(forceRebuildMesh: generatedGroundMesh == null || needsSubmeshUpgrade);
             }
             else
             {
@@ -359,12 +362,14 @@ namespace FC26PitchTurfPro
 
         public void RebuildPitchGround(bool forceRebuildMesh = true)
         {
-            float totalW = pitchWidth + (apronMargin + outerSurroundBorder) * 2f;
-            float totalL = pitchLength + (apronMargin + outerSurroundBorder) * 2f;
+            float innerW = pitchWidth + apronMargin * 2f;
+            float innerL = pitchLength + apronMargin * 2f;
+            float totalW = innerW + outerSurroundBorder * 2f;
+            float totalL = innerL + outerSurroundBorder * 2f;
 
-            if (forceRebuildMesh || generatedGroundMesh == null)
+            if (forceRebuildMesh || generatedGroundMesh == null || (outerSurroundMaterial != null && generatedGroundMesh.subMeshCount < 2))
             {
-                generatedGroundMesh = ProceduralPitchAndTuftMeshBuilder.BuildStadiumPitchMesh(totalW, totalL, 52, 76);
+                generatedGroundMesh = ProceduralPitchAndTuftMeshBuilder.BuildStadiumPitchMesh(totalW, totalL, 52, 76, innerW, innerL);
             }
 
             if (sharedGroundMaterial == null)
@@ -413,7 +418,18 @@ namespace FC26PitchTurfPro
 
             var mr = groundGo.GetComponent<MeshRenderer>();
             if (mr == null) mr = groundGo.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = sharedGroundMaterial;
+            if (generatedGroundMesh != null && generatedGroundMesh.subMeshCount >= 2)
+            {
+                mr.sharedMaterials = new Material[]
+                {
+                    sharedGroundMaterial,
+                    outerSurroundMaterial != null ? outerSurroundMaterial : sharedGroundMaterial
+                };
+            }
+            else
+            {
+                mr.sharedMaterial = sharedGroundMaterial;
+            }
             mr.receiveShadows = true;
             mr.shadowCastingMode = ShadowCastingMode.On;
 
