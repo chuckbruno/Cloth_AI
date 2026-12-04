@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_FC26_StadiumLEDDisplay
+  m_Shader: {fileID: 4800000, guid: ad36376547367f744bbf34b62f2103e4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _ENABLEDYNAMICRHYTHM_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CustomBannerMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SponsorAtlas:
+        m_Texture: {fileID: 2800000, guid: 2fa293c3f61e7824da18f45b4772b17b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AtlasRowCount: 6
+    - _BannerHoldDuration: 9
+    - _CabinetSeamWidth: 0
+    - _DiodeSharpness: 0.88
+    - _DisplayContrast: 1.08
+    - _EmissionNits: 1.38
+    - _EnableDynamicRhythm: 1
+    - _HousingRoughness: 0.46
+    - _IntraFXIntensity: 0.85
+    - _LockedBannerIndex: 0
+    - _LouverDarkness: 0.65
+    - _ModuleVariance: 0.026
+    - _PixelsPerHeight: 112
+    - _ScrollDuration: 4.2
+    - _ScrollSpeed: 0.038
+    - _SheenSweepIntensity: 0.18
+    - _SheenSweepSpeed: 0.45
+    - _ShutterScanline: 0.04
+    - _StaticHoldDuration: 0
+    - _TransitionDuration: 1.35
+    - _TransitionStyle: 0
+    - _UseCustomBanner: 0
+    - _ViewAngleFalloff: 0.42
+    m_Colors:
+    - _HousingTint: {r: 0.024, g: 0.027, b: 0.032, a: 1}
+  m_BuildTextureStacks: []

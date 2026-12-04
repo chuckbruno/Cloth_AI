@@ -1,0 +1,202 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5854728131246081075
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8024389878279822579}
+  - component: {fileID: 1903439429038667313}
+  - component: {fileID: 7377806256461553608}
+  - component: {fileID: 4262660770022758856}
+  m_Layer: 0
+  m_Name: PerimeterAdBoards_Geometry
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8024389878279822579
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5854728131246081075}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4603976565874404480}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1903439429038667313
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5854728131246081075}
+  m_Mesh: {fileID: 4300000, guid: 3969f7494479dd349a1b634906b252e2, type: 2}
+--- !u!23 &7377806256461553608
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5854728131246081075}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 01704a87ab495d24b9cc80f038ee773b, type: 2}
+  - {fileID: 2100000, guid: 7906290b81758114ab3e6b669e4eea2b, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &4262660770022758856
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5854728131246081075}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: 3969f7494479dd349a1b634906b252e2, type: 2}
+--- !u!1 &7511244487794419820
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4603976565874404480}
+  - component: {fileID: 3602090496469366755}
+  m_Layer: 0
+  m_Name: P_FC26_StadiumPerimeterAdBoards
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4603976565874404480
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7511244487794419820}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8024389878279822579}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3602090496469366755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7511244487794419820}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7cb1b457dc7b734e9f9083f104a539d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  defaultSponsorAtlas: {fileID: 2800000, guid: 2fa293c3f61e7824da18f45b4772b17b, type: 3}
+  customSponsorBannerOrVideo: {fileID: 0}
+  hardwareMicroNormalMap: {fileID: 2800000, guid: a35d09b5008b16540a825b760a450c4d,
+    type: 3}
+  customOverridePerimeterMesh: {fileID: 0}
+  perimeterLayout: 0
+  pitchLength: 105
+  pitchWidth: 68
+  generateRearSteelStruts: 1
+  enableBallBounceCollider: 1
+  boardDimensions:
+    boardHeight: 0.98
+    cabinetModuleLength: 2.6
+    backwardTiltDegrees: 7.5
+    touchlineOffsetFromLine: 4.6
+    goalLineOffsetFromLine: 5.2
+    cornerBevelLength: 2.8
+    bannerRepeatLength: 10.4
+  previewAnimationInEditMode: 1
+  transitionStyle: 0
+  horizontalScrollSpeed: 0.038
+  scrollDuration: 4.2
+  staticHoldDuration: 0
+  transitionDuration: 1.35
+  lockedSponsorIndex: 0
+  atlasRowCount: 6
+  staticHoldMicroFX: 0.85
+  sheenSweepSpeed: 0.45
+  sheenSweepIntensity: 0.18
+  pixelPitchPreset: 1
+  ledLuminanceGain: 1.38
+  displayContrast: 1.08
+  closeUpDiodeSharpness: 0.88
+  horizontalLouverContrast: 0.65
+  moduleCalibrationVariance: 0.026
+  viewAngleFalloff: 0.42
+  cameraShutterScanline: 0.04
+  topSafetyPadColor: {r: 0.11, g: 0.12, b: 0.14, a: 1}
+  topSafetyStripeColor: {r: 0.9, g: 0.93, b: 0.97, a: 1}
+  cabinetChassisColor: {r: 0.065, g: 0.072, b: 0.085, a: 1}
+  rearSteelStrutColor: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+  generatedPerimeterMesh: {fileID: 4300000, guid: 3969f7494479dd349a1b634906b252e2,
+    type: 2}
+  sharedLEDMaterial: {fileID: 2100000, guid: 01704a87ab495d24b9cc80f038ee773b, type: 2}
+  sharedHardwareMaterial: {fileID: 2100000, guid: 7906290b81758114ab3e6b669e4eea2b,
+    type: 2}
+  sharedBoardPhysicMaterial: {fileID: 0}
+  _builtMeshSchemaVersion: 4
